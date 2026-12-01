@@ -71,7 +71,7 @@ func TestSeasonConferenceCardPreviews(t *testing.T) {
 	}{
 		{"euro27", "Europe", "cryptography edition", "April 8–10, 2027", "Eindhoven, The Netherlands", "https://btcpp.nyc3.digitaloceanspaces.com/events/6e5c6ae7-c84b-4ee4-bde5-1cec7a4e808f/leading/ead7c580eb047313e052.png", "€", 295},
 		{"latam27", "Latin America", "", "April 29–May 1, 2027", "Florianópolis, Brazil", "/static/img/floripa27/ghibli.png", "$", 199},
-		{"usa27", "USA", "", "July 12–15, 2027", "Nashville, Tennessee", "/static/img/na27/ghibli.png", "$", 295},
+		{"usa27", "USA", "", "July 13–15, 2027", "Nashville, Tennessee", "/static/img/na27/ghibli.png", "$", 295},
 		{"africa27", "Africa", "", "October 28–30, 2027", "Nairobi, Kenya", "/static/img/nairobi27/ghibli.png", "$", 199},
 		{"asia27", "Asia", "", "November 18–20, 2027 (tentative)", "Location TBD", "/static/img/thai27/ghibli.png", "$", 199},
 	} {
