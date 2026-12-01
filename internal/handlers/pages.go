@@ -137,16 +137,17 @@ type SuccessPage struct {
 }
 
 type HomePageData struct {
-	Confs            []*types.Conf
-	Upcoming         []*types.Conf
-	Past             []*types.Conf
-	Years            []*HomeTimelineYear
-	Sponsors         []*HomeSponsor
-	FeaturedSpeakers []*types.Speaker
-	ArchiveRain      []*HomeArchiveRainItem
-	MapMarkers       []*HomeMapMarker
-	Year             uint
-	SocialCardURL    string
+	Confs                  []*types.Conf
+	Upcoming               []*types.Conf
+	Past                   []*types.Conf
+	Years                  []*HomeTimelineYear
+	Sponsors               []*HomeSponsor
+	FeaturedSpeakers       []*types.Speaker
+	ArchiveRain            []*HomeArchiveRainItem
+	MapMarkers             []*HomeMapMarker
+	SeasonPassDestinations []seasonPassDestination
+	Year                   uint
+	SocialCardURL          string
 }
 
 type HomeArchiveRainItem struct {

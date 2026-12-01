@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="/static/css/btcpp-redesign.css?v=20261121-landing-alignment">
     <link rel="stylesheet" href="/static/css/site-chrome.css?v=20261121-ticker-colors">
     <link rel="stylesheet" href="/static/css/home-redesign.css?v=20261121-site-refresh-0183d292">
-    <link rel="stylesheet" href="/static/css/home-features.css?v=20261121-expedition-alerts">
+    <link rel="stylesheet" href="/static/css/home-features.css?v=20261201-season-passes-b">
     {{ if insiderVisible }}
     <link rel="stylesheet" href="/static/css/home-insider.css?v=20261121-insider-footer-logo">
     <script src="/static/js/home-insider.js?v=20261121-insider-brand" defer></script>
@@ -174,6 +174,21 @@
             {{ end }}
           </div>
         </section>
+
+        {{ if .SeasonPassDestinations }}
+        <section id="season-passes" class="home-passes" aria-labelledby="home-passes-title">
+          <div class="home-passes__copy">
+            <h2 id="home-passes-title" class="home-section-title">Make it a<br><span class="home-serif">season.</span></h2>
+            <p>One pass. Your pick of our 2027 events.</p>
+            <a href="/passes" class="home-button">Explore season passes <span aria-hidden="true">→</span></a>
+          </div>
+          <a href="/passes" class="home-passes__art" aria-label="Explore season passes across five destinations">
+            {{ range .SeasonPassDestinations }}
+            <figure><img src="{{ .Image }}" alt="" width="400" height="600" loading="lazy"><figcaption>{{ .Name }}</figcaption></figure>
+            {{ end }}
+          </a>
+        </section>
+        {{ end }}
 
         <section id="antarctica" class="home-expedition" aria-labelledby="home-expedition-title">
           <div class="home-expedition__copy">

@@ -50,6 +50,18 @@ func seasonWalletArtwork(app *config.AppContext) []seasonPassDestination {
 	return []seasonPassDestination{art[0], art[2], art[4]}
 }
 
+func homeSeasonPassDestinations(app *config.AppContext) []seasonPassDestination {
+	if app == nil || app.DB == nil {
+		return nil
+	}
+	catalog, err := getters.LoadSeasonCatalog(app)
+	if err != nil || len(catalog.Published.VisiblePlans()) == 0 {
+		return nil
+	}
+	// A paused catalog can still be explored; hiding every tier removes the ad.
+	return seasonPassDestinations(app)
+}
+
 func seasonTicketDots(remaining, total int) []bool {
 	// Keep very large custom allowances compact; the exact count is always text.
 	if total > 20 {

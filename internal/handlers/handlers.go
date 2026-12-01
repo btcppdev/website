@@ -5557,6 +5557,7 @@ func RenderPage(w http.ResponseWriter, r *http.Request, ctx *config.AppContext, 
 	if page == "timeline" {
 		data.SocialCardURL = siteSocialCardPath("events", "", eventsSocialCard(ctx, enriched))
 	} else {
+		data.SeasonPassDestinations = homeSeasonPassDestinations(ctx)
 		data.SocialCardURL = siteSocialCardPath("home", "", homeSocialCard(ctx, enriched))
 	}
 

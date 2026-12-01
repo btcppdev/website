@@ -1,3 +1,35 @@
+/* A compact invitation to the season, using the pass landing page artwork. */
+.home-shell > section.home-passes {
+  --ui-radius: 0;
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.35fr);
+  align-items: center;
+  gap: var(--home-layout-gap);
+  padding: var(--home-section-space) var(--home-inline-space);
+  background: #fff0da;
+  box-shadow: inset 0 3px var(--home-accent);
+}
+
+.home-passes__copy h2 { margin: 0; font-size: clamp(36px, 4vw, 48px); line-height: 1.08; }
+.home-passes__copy h2 span { color: var(--brand-accent-text, #a65b00); }
+.home-passes__copy p { max-width: 28ch; margin: var(--home-copy-gap) 0 var(--home-action-gap); color: var(--home-muted); font: 17px / 1.5 var(--home-sans); }
+.home-passes .home-button { gap: 12px; padding-inline: 18px; border-radius: 0; }
+.home-passes__art { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; min-width: 0; border: 1px solid #d2ba98; text-decoration: none; }
+.home-passes__art figure { position: relative; min-width: 0; height: 300px; margin: 0; overflow: hidden; background: #e6ddd0; }
+.home-passes__art figure::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgba(23, 27, 24, .82)); pointer-events: none; }
+.home-passes__art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.home-passes__art figcaption { position: absolute; z-index: 1; inset: auto 2px 16px; color: #fff; font: 600 14px / 1.2 var(--home-sans); text-align: center; }
+.home-passes__art:focus-visible { outline: 3px solid var(--brand-accent-text, #a65b00); outline-offset: 5px; }
+
+@media (max-width: 760px) {
+  .home-shell > section.home-passes { grid-template-columns: minmax(0, 1fr); }
+  .home-passes__copy h2 br { display: none; }
+  .home-passes__copy h2 span::before { content: ' '; }
+  .home-passes__copy p { max-width: none; }
+  .home-passes__art figure { height: clamp(180px, 40vw, 260px); }
+  .home-passes__art figcaption { font-size: 12px; bottom: 12px; }
+}
+
 /* The Antarctica unfurl's illustration, serif type and slanted paper edge. */
 .home-shell > section.home-expedition {
   display: grid;
