@@ -1,6 +1,7 @@
 package imgproc
 
 import (
+	"btcpp-web/static"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -90,6 +91,7 @@ var socialCardPlexMonoBoldFont []byte
 var socialCardPlexSansURL = template.URL("data:font/ttf;base64," + base64.StdEncoding.EncodeToString(socialCardPlexSansFont))
 var socialCardPlexMonoURL = template.URL("data:font/ttf;base64," + base64.StdEncoding.EncodeToString(socialCardPlexMonoFont))
 var socialCardPlexMonoBoldURL = template.URL("data:font/ttf;base64," + base64.StdEncoding.EncodeToString(socialCardPlexMonoBoldFont))
+var socialCardArchivoURL = template.URL("data:font/ttf;base64," + base64.StdEncoding.EncodeToString(static.ArchivoFont))
 
 var socialCardTemplate = template.Must(template.New("merch_social_card.html").Parse(socialCardTemplateSource))
 var siteSocialCardTemplate = template.Must(template.New("site_social_card.html").Parse(siteSocialCardTemplateSource))
@@ -148,6 +150,7 @@ type SiteSocialCard struct {
 	PoweredByLogos []string
 	PoweredByNames []string
 	Images         []string
+	ImageSublabels []string
 	ImageLabels    []string
 	Team           []SiteSocialCardMember
 	Details        []string
@@ -162,8 +165,9 @@ type SiteSocialCard struct {
 }
 
 type siteSocialCardTemplateImage struct {
-	URL   template.URL
-	Label string
+	URL      template.URL
+	Label    string
+	Sublabel string
 }
 
 type siteSocialCardTemplateMapPoint struct {
@@ -186,6 +190,7 @@ type siteSocialCardTemplateData struct {
 	ProjectSansFontURL     template.URL
 	ProjectMonoFontURL     template.URL
 	ProjectMonoBoldFontURL template.URL
+	EditorialSansFontURL   template.URL
 	CardHeroImage          template.URL
 	CardSponsors           []siteSocialCardTemplateImage
 	CardPoweredBy          []siteSocialCardTemplateImage
@@ -216,9 +221,9 @@ func SiteSocialCardID(card SiteSocialCard) string {
 		hash.Write([]byte{0})
 		hash.Write(socialCardProfileFont)
 	}
-	if card.Kind == "conference" {
+	if card.Kind == "conference" || card.Kind == "passes" {
 		hash.Write([]byte{0})
-		hash.Write(socialCardPlexSansFont)
+		hash.Write(static.ArchivoFont)
 	}
 	if card.Kind == "project" || card.Kind == "award-winner" || card.Kind == "contact" || card.Kind == "api" {
 		for _, font := range [][]byte{socialCardPlexSansFont, socialCardPlexMonoFont, socialCardPlexMonoBoldFont} {
@@ -244,8 +249,9 @@ func renderSiteSocialCardHTML(card SiteSocialCard, brandFontURL, chalkFontURL te
 	if card.Kind == "project" || card.Kind == "award-winner" || card.Kind == "contact" || card.Kind == "api" {
 		projectSans, projectMono, projectMonoBold = socialCardPlexSansURL, socialCardPlexMonoURL, socialCardPlexMonoBoldURL
 	}
-	if card.Kind == "conference" {
-		projectSans = socialCardPlexSansURL
+	var editorialSans template.URL
+	if card.Kind == "conference" || card.Kind == "passes" {
+		editorialSans = socialCardArchivoURL
 	}
 	team := make([]siteSocialCardTemplateMember, 0, min(6, len(card.Team)))
 	for _, member := range card.Team[:min(6, len(card.Team))] {
@@ -266,7 +272,11 @@ func renderSiteSocialCardHTML(card SiteSocialCard, brandFontURL, chalkFontURL te
 			if index < len(card.ImageLabels) {
 				label = card.ImageLabels[index]
 			}
-			images = append(images, siteSocialCardTemplateImage{URL: template.URL(raw), Label: label})
+			sublabel := ""
+			if index < len(card.ImageSublabels) {
+				sublabel = card.ImageSublabels[index]
+			}
+			images = append(images, siteSocialCardTemplateImage{URL: template.URL(raw), Label: label, Sublabel: sublabel})
 		}
 	}
 	sponsors := make([]siteSocialCardTemplateImage, 0, len(card.SponsorLogos))
@@ -314,6 +324,7 @@ func renderSiteSocialCardHTML(card SiteSocialCard, brandFontURL, chalkFontURL te
 		ProjectSansFontURL:     projectSans,
 		ProjectMonoFontURL:     projectMono,
 		ProjectMonoBoldFontURL: projectMonoBold,
+		EditorialSansFontURL:   editorialSans,
 		CardHeroImage:          template.URL(card.HeroImage),
 		CardSponsors:           sponsors,
 		CardPoweredBy:          poweredBy,

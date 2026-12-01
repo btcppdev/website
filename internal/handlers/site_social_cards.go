@@ -174,13 +174,14 @@ func normalizeSiteSocialCard(ctx *config.AppContext, card imgproc.SiteSocialCard
 		imageLimit = 12
 	} else if card.Kind == "conference" {
 		imageLimit = 3
-	} else if card.Kind == "person" {
+	} else if card.Kind == "person" || card.Kind == "passes" {
 		imageLimit = 5
 	} else if card.Kind == "project" || card.Kind == "award-winner" {
 		imageLimit = 3
 	}
 	images := make([]string, 0, imageLimit)
 	labels := make([]string, 0, imageLimit)
+	sublabels := make([]string, 0, imageLimit)
 	for index, raw := range card.Images {
 		if image := siteSocialCardImageURL(ctx, raw); image != "" {
 			images = append(images, image)
@@ -189,6 +190,11 @@ func normalizeSiteSocialCard(ctx *config.AppContext, card imgproc.SiteSocialCard
 				label = truncateSiteSocialCardText(socialCardWithoutWordmark(card.ImageLabels[index]), 48)
 			}
 			labels = append(labels, label)
+			sublabel := ""
+			if index < len(card.ImageSublabels) {
+				sublabel = truncateSiteSocialCardText(card.ImageSublabels[index], 48)
+			}
+			sublabels = append(sublabels, sublabel)
 			if len(images) == imageLimit {
 				break
 			}
@@ -196,6 +202,7 @@ func normalizeSiteSocialCard(ctx *config.AppContext, card imgproc.SiteSocialCard
 	}
 	card.Images = images
 	card.ImageLabels = labels
+	card.ImageSublabels = sublabels
 	team := make([]imgproc.SiteSocialCardMember, 0, len(card.Team))
 	for _, member := range card.Team {
 		member.Name = truncateSiteSocialCardText(socialCardWithoutWordmark(member.Name), 48)
@@ -585,12 +592,13 @@ func conferenceSocialCard(ctx *config.AppContext, conf *types.Conf, talkSets ...
 		Title:    conf.Desc,
 		Subtitle: strings.Join(nonEmptyStrings(conf.Location, conf.Venue), " · "),
 		Location: strings.Join(nonEmptyStrings(conf.Location, conf.Venue), " · "),
-		MapImage: "/static/img/home/worldmap.svg",
 	}
-	applyConferenceSocialCardTicketPrice(&card, conf, time.Now())
 	if title, suffix, found := strings.Cut(card.Title, ","); found {
 		card.Title = strings.TrimSpace(title)
 		card.TitleSuffix = strings.TrimSpace(suffix)
+	}
+	if card.TitleSuffix == "" {
+		card.TitleSuffix = conf.Tagline
 	}
 	// The conference's leading artwork is always the first card. Speaker faces
 	// and talk clipart from its public program then make the stack feel like the
@@ -651,10 +659,10 @@ func conferenceSocialCard(ctx *config.AppContext, conf *types.Conf, talkSets ...
 		}
 		addArtwork(image, conf.Location)
 	}
-	if x, y, ok := homeMapPosition(conf); ok {
-		card.MapPoints = []imgproc.SiteSocialCardMapPoint{{X: x, Y: y, Upcoming: true}}
-	}
 	applySiteSocialCardPalette(&card, conf)
+	if card.AccentColor == types.DefaultConferenceAccentColor {
+		card.AccentColor, card.TextColor = "#DB7900", "#ffffff"
+	}
 	if ctx != nil && ctx.DB != nil {
 		if sponsorships, err := getters.ListSponsorships(ctx, conf.Ref); err != nil {
 			if ctx.Err != nil {
@@ -665,23 +673,6 @@ func conferenceSocialCard(ctx *config.AppContext, conf *types.Conf, talkSets ...
 		}
 	}
 	return normalizeSiteSocialCard(ctx, card)
-}
-
-func applyConferenceSocialCardTicketPrice(card *imgproc.SiteSocialCard, conf *types.Conf, now time.Time) {
-	if card == nil || conf == nil {
-		return
-	}
-	current := types.CurrentConfTicketAt(conf.Tickets, conf.TixSold, now)
-	if current == nil || current.StandardPrice() == 0 {
-		return
-	}
-	card.ValueLabel = "Tickets now"
-	card.Value = conferenceTicketPriceLabel(current)
-	next := types.NextConfTicketAfter(conf.Tickets, current, conf.TixSold)
-	if next == nil || next.StandardPrice() <= current.StandardPrice() || current.SalesEndAt.IsZero() {
-		return
-	}
-	card.Callout = "Price rises by " + current.SalesEndAt.In(conf.Loc()).Format("Jan 2, 2006")
 }
 
 func hackathonSocialCard(ctx *config.AppContext, page *HackathonPage) imgproc.SiteSocialCard {
@@ -1269,6 +1260,8 @@ func loadAwardSocialCard(ctx *config.AppContext, encodedSlug string) (imgproc.Si
 
 func loadSiteSocialCard(ctx *config.AppContext, kind, slug string) (imgproc.SiteSocialCard, error) {
 	switch kind {
+	case "passes":
+		return seasonPassSocialCard(ctx), nil
 	case "contact":
 		return contactSocialCard(), nil
 	case "api":

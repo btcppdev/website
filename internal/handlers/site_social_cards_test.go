@@ -382,9 +382,6 @@ func TestConferenceSocialCardUsesEventPalette(t *testing.T) {
 	if card.Subtitle != "Berlin · Festsaal Kreuzberg" || card.Location != "Berlin · Festsaal Kreuzberg" {
 		t.Fatalf("conference card copy = subtitle %q, location %q", card.Subtitle, card.Location)
 	}
-	if card.MapImage == "" || len(card.MapPoints) != 1 || card.MapPoints[0].X != 53.1 || card.MapPoints[0].Y != 32.4 {
-		t.Fatalf("conference card map = image %q, points %+v", card.MapImage, card.MapPoints)
-	}
 	if len(card.Images) == 0 {
 		t.Fatal("conference artwork wall is empty")
 	}
@@ -398,18 +395,14 @@ func TestConferenceSocialCardSplitsEditionTitleWithoutComma(t *testing.T) {
 	}
 }
 
-func TestConferenceSocialCardShowsCurrentTicketPriceAndIncreaseDate(t *testing.T) {
-	now := time.Date(2026, time.September, 2, 12, 0, 0, 0, time.UTC)
-	current := &types.ConfTicket{ID: "early", BasePrice: 99, Symbol: "$", Max: 50, SalesEndAt: now.Add(24 * time.Hour)}
-	next := &types.ConfTicket{ID: "standard", BasePrice: 149, Symbol: "$", Max: 100, SalesEndAt: now.Add(30 * 24 * time.Hour)}
-	card := imgproc.SiteSocialCard{}
-	applyConferenceSocialCardTicketPrice(&card, &types.Conf{Tickets: []*types.ConfTicket{next, current}}, now)
-
-	if card.ValueLabel != "Tickets now" || card.Value != "$99" {
-		t.Fatalf("conference ticket price = (%q, %q), want current $99 ticket", card.ValueLabel, card.Value)
+func TestConferenceSocialCardFocusesOnArtworkNotPrices(t *testing.T) {
+	ctx := &config.AppContext{Env: &types.EnvConfig{Host: "localhost", Port: "8154"}}
+	card := conferenceSocialCard(ctx, &types.Conf{Tag: "dev26", Desc: "bitcoin++ Europe", Tickets: []*types.ConfTicket{{BasePrice: 295, Symbol: "€", Max: 250, SalesEndAt: time.Now().AddDate(1, 0, 0)}}})
+	if card.Value != "" || card.ValueLabel != "" || card.Callout != "" {
+		t.Fatalf("conference still contains pricing: %#v", card)
 	}
-	if card.Callout != "Price rises by Sep 3, 2026" {
-		t.Fatalf("conference ticket increase = %q", card.Callout)
+	if len(card.Images) == 0 {
+		t.Fatal("conference artwork missing")
 	}
 }
 

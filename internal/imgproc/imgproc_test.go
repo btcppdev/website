@@ -275,7 +275,7 @@ func setSocialCardFingerprintTestValue(t *testing.T, value reflect.Value) {
 	}
 }
 
-func TestRenderConferenceSiteSocialCardHTMLUsesHomeCardLayout(t *testing.T) {
+func TestRenderConferenceSiteSocialCardHTMLUsesSeasonStyle(t *testing.T) {
 	html, err := RenderSiteSocialCardHTML(SiteSocialCard{
 		Kind: "conference", Eyebrow: "technical bitcoin event · October 2026", Title: "Local Dev", TitleSuffix: "signet edition",
 		Subtitle: "Build the future together.", Location: "Austin · Assembly Hall",
@@ -287,7 +287,7 @@ func TestRenderConferenceSiteSocialCardHTMLUsesHomeCardLayout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderSiteSocialCardHTML: %v", err)
 	}
-	for _, want := range []string{"kind-conference has-title-sponsor", "conference-map-backdrop", "conference-title-block", "conference-date", `class="conference-title__lead">Local Dev</span>`, `class="conference-title__suffix">signet edition</span>`, "Build the future together.", "conference-map-backdrop__point", "left:24.00%;top:42.00%;", ".kind-conference .visual { inset: 0 auto 0 0;", "social-card-sponsor-ticker", "Headline Partner", "conference-powered-by", "powered by", "Title Partner"} {
+	for _, want := range []string{"kind-conference has-title-sponsor", "conference-location", "conference-title-block", "conference-date", `class="conference-title__lead">Local Dev</span>`, `class="conference-title__suffix">signet edition</span>`, "Build the future together.", `font-family: "Archivo"`, "social-card-sponsor-ticker", "Headline Partner", "conference-powered-by", "powered by", "Title Partner"} {
 		if !bytes.Contains(html, []byte(want)) {
 			t.Fatalf("rendered conference card missing %q", want)
 		}
