@@ -91,6 +91,11 @@ func AntarcticaCheckout(w http.ResponseWriter, r *http.Request, app *config.AppC
 
 	if r.Method == "GET" {
 		page := newAntarcticaPage(nil, false)
+		page.PatronBenefit, err = getters.HasSeasonBenefit(app, identity.PersonID, "antarctica", time.Now())
+		if err != nil {
+			http.Error(w, "Unable to check pass benefit", 503)
+			return
+		}
 		page.CheckoutEnabled = true
 		page.StripeEnabled = antarcticaPaymentProviderAllowed(app, expedition.Stripe)
 		page.CSRF, err = ensureAuthMethodsCSRF(app, r)
@@ -181,14 +186,19 @@ func AntarcticaCheckout(w http.ResponseWriter, r *http.Request, app *config.AppC
 	}
 	quotedAt := time.Now()
 	var originalAt time.Time
-	lookupErr := app.DB.QueryRow(r.Context(), `SELECT created_at FROM expedition_reservations WHERE buyer_id=$1 AND request_key=$2`, identity.PersonID, request.Key).Scan(&originalAt)
+	patron, err := getters.HasSeasonBenefit(app, identity.PersonID, "antarctica", time.Now())
+	if err != nil {
+		http.Error(w, "Unable to check pass benefit", 503)
+		return
+	}
+	lookupErr := app.DB.QueryRow(r.Context(), `SELECT created_at,coalesce((schedule->>'patron_benefit')::boolean,false) FROM expedition_reservations WHERE buyer_id=$1 AND request_key=$2`, identity.PersonID, request.Key).Scan(&originalAt, &patron)
 	if lookupErr == nil {
 		quotedAt = originalAt
 	} else if !errors.Is(lookupErr, pgx.ErrNoRows) {
 		http.Error(w, "Unable to check previous checkout.", 503)
 		return
 	}
-	schedule, err := expedition.QuoteParty(request.Spots, request.Selections, request.Plan, request.Provider, quotedAt)
+	schedule, err := expedition.QuotePatronParty(request.Spots, request.Selections, request.Plan, request.Provider, quotedAt, patron && !beta)
 	if beta && err == nil {
 		if request.Spots != 1 || len(request.Selections) != 1 || request.Plan != expedition.Full {
 			http.Error(w, "Beta checkout allows one berth, paid in full.", 422)
@@ -205,7 +215,7 @@ func AntarcticaCheckout(w http.ResponseWriter, r *http.Request, app *config.AppC
 	if beta {
 		reservation, err = (&expedition.Store{DB: app.DB}).ReserveBetaPartyWithProvider(r.Context(), identity.PersonID, request.Key, request.Provider, request.Selections)
 	} else {
-		reservation, err = (&expedition.Store{DB: app.DB}).ReserveParty(r.Context(), identity.PersonID, request.Key, request.Plan, request.Provider, request.Spots, request.Selections)
+		reservation, err = (&expedition.Store{DB: app.DB, PatronDiscount: getters.SeasonPatronDiscountTx}).ReserveParty(r.Context(), identity.PersonID, request.Key, request.Plan, request.Provider, request.Spots, request.Selections)
 	}
 	if err != nil {
 		http.Error(w, "These berths could not be reserved. Check availability and your selection before trying again.", 409)

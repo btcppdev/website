@@ -14,8 +14,9 @@ import (
 )
 
 type Store struct {
-	DB  *pgxpool.Pool
-	now func() time.Time
+	PatronDiscount func(context.Context, pgx.Tx, string) (bool, error)
+	DB             *pgxpool.Pool
+	now            func() time.Time
 }
 
 type Reservation struct {
@@ -118,7 +119,14 @@ func (s *Store) reserveParty(ctx context.Context, buyerID, key, plan, provider s
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return empty, err
 	}
-	quote, err := QuoteParty(spots, selections, plan, provider, now)
+	patron := false
+	if !beta && s.PatronDiscount != nil {
+		patron, err = s.PatronDiscount(ctx, tx, buyerID)
+		if err != nil {
+			return empty, err
+		}
+	}
+	quote, err := QuotePatronParty(spots, selections, plan, provider, now, patron)
 	if err != nil {
 		return empty, err
 	}
@@ -206,7 +214,7 @@ func (s *Store) reserveParty(ctx context.Context, buyerID, key, plan, provider s
 		standard += one.StandardCents
 	}
 	first := assigned[0]
-	schedule := Schedule{BetaTrial: beta, Version: 2, Quantity: spots, Berth: first.Selection.Berth, Plan: plan, Provider: provider, Currency: "USD", StandardCents: standard, TotalCents: quote.TotalCents, Installments: quote.Installments, Selections: quote.Selections}
+	schedule := Schedule{PatronBenefit: patron, BetaTrial: beta, Version: 2, Quantity: spots, Berth: first.Selection.Berth, Plan: plan, Provider: provider, Currency: "USD", StandardCents: standard, TotalCents: quote.TotalCents, Installments: quote.Installments, Selections: quote.Selections}
 	if beta {
 		schedule.StandardCents = quote.TotalCents
 	}

@@ -8,6 +8,7 @@ import (
 
 	"btcpp-web/internal/config"
 	"btcpp-web/internal/expedition"
+	"btcpp-web/internal/seasonpass"
 )
 
 // ReconcileOpenNodeServiceCharge re-fetches authoritative provider state, records
@@ -24,6 +25,9 @@ func reconcileOpenNodeServiceCharge(ctx context.Context, app *config.AppContext,
 	charge, err := lookupOpenNodeServiceCharge(ctx, app, chargeID, client)
 	if err != nil {
 		return false, err
+	}
+	if charge.Status == "expired" {
+		return false, ExpireSeasonPassAttempt(app, charge.AttemptID, "opennode", charge.ID)
 	}
 	if charge.Status != "paid" {
 		return false, nil
@@ -71,6 +75,12 @@ func finishVerifiedServiceSettlement(ctx context.Context, app *config.AppContext
 				if status != "partially_refunded" && status != "refunded" {
 					return false, err
 				}
+			}
+		}
+	case seasonpass.ProductCode:
+		if status == "paid" {
+			if err := FulfillSeasonPassPurchase(app, orderID); err != nil {
+				return false, err
 			}
 		}
 	case "insider.membership.monthly", "insider.membership.annual", "insider.article", "insider.article.gifts", expedition.ProductCode:

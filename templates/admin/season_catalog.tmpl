@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="en"><head><title>Manage season passes · bitcoin++</title>{{ template "dashboard_workspace_head" . }}<link rel="stylesheet" href="/static/css/season-catalog.css"></head>
+<body class="btcpp-dashboard-page dashboard-workspace">{{ template "mainnav" . }}<main class="dw-shell sc-shell">
+<a class="dw-back" href="/admin">← Admin</a><div class="dw-heading"><div><h1>Season <em>passes.</em></h1><p>2027 · {{ if .Catalog.Published.Paused }}Sales paused{{ else }}Sales enabled{{ end }}</p></div><a class="dw-link" href="/passes">View published page →</a></div>
+{{ if .Flash }}<p class="dw-notice" role="status">{{ .Flash }}</p>{{ end }}{{ if .Error }}<p class="dw-notice" role="alert">{{ .Error }}</p>{{ end }}
+<form method="post" class="sc-form"><input type="hidden" name="csrf" value="{{ .CSRF }}"><input type="hidden" name="revision" value="{{ .Catalog.Revision }}">
+<label class="sp-check sc-pause"><input type="checkbox" name="paused" value="yes" {{ if .Catalog.Draft.Paused }}checked{{ end }}><span>Pause all season-pass sales</span></label>
+<div class="sc-grid">{{ range .Catalog.Draft.Offers }}<fieldset class="sc-tier"><legend>{{ .Name }}</legend>
+<div class="sc-visibility"><label><input type="checkbox" name="{{ .Key }}.visible" value="yes" {{ if .Visible }}checked{{ end }}> Show this tier</label><label><input type="checkbox" name="{{ .Key }}.paused" value="yes" {{ if .Paused }}checked{{ end }}> Pause sales</label></div>
+<label>Name<input name="{{ .Key }}.name" value="{{ .Name }}" maxlength="60" required></label>
+<label>Bitcoin price · USD<input name="{{ .Key }}.price" type="number" min="1" max="100000" step="1" value="{{ .PriceDollars }}" required></label><p class="dw-muted">Card payments add 5%.</p>
+<label>Included event tickets<input name="{{ .Key }}.tickets" type="number" min="1" max="100" value="{{ .Tickets }}" required></label>
+<label>20%-off +1 tickets<input name="{{ .Key }}.friends" type="number" min="0" max="100" value="{{ .FriendTickets }}" required></label>
+<label>Included +1 passes<input name="{{ .Key }}.guests" type="number" min="0" max="100" value="{{ .GuestTickets }}" required></label>
+<div class="sc-benefits"><h2>Benefits</h2>
+<label><input type="checkbox" name="{{ .Key }}.insider" value="yes" {{ if .Insider }}checked{{ end }}><span>2027 Insider Edition subscription</span></label>
+<label><input type="checkbox" name="{{ .Key }}.alerts" value="yes" {{ if .Alerts }}checked{{ end }}><span>2027 bitcoin++ alerts 50-bundle</span></label>
+<label><input type="checkbox" name="{{ .Key }}.canvas" value="yes" {{ if .Canvas }}checked{{ end }}><span>Exclusive Event Canvas</span></label>
+<label><input type="checkbox" name="{{ .Key }}.merch-discount" value="yes" {{ if .MerchDiscount }}checked{{ end }}><span>10% merch discount</span></label>
+<label><input type="checkbox" name="{{ .Key }}.merch" value="yes" {{ if .Merch }}checked{{ end }}><span>Exclusive Season Pass Merch</span></label>
+<label><input type="checkbox" name="{{ .Key }}.recordings" value="yes" {{ if .EarlyRecordings }}checked{{ end }}><span>Early recording premieres</span></label>
+<label><input type="checkbox" name="{{ .Key }}.recognition" value="yes" {{ if .Recognition }}checked{{ end }}><span>Booklet & website recognition</span></label>
+<label><input type="checkbox" name="{{ .Key }}.vip" value="yes" {{ if .VIP }}checked{{ end }}><span>VIP Dinner Invitations</span></label>
+<label><input type="checkbox" name="{{ .Key }}.challenge" value="yes" {{ if .Challenge }}checked{{ end }}><span>One hackathon challenge</span></label>
+<label><input type="checkbox" name="{{ .Key }}.antarctica" value="yes" {{ if .Antarctica }}checked{{ end }}><span>3% off Antarctica bunks</span></label>
+</div></fieldset>{{ end }}</div><p class="dw-muted">Changes apply to future purchases. Existing buyers keep their purchased benefits. Already-issued payment invoices remain valid.</p>
+<div class="sc-actions"><button class="ui-button" name="action" value="preview">Save &amp; preview →</button><button class="dw-link" name="action" value="save">Save draft</button><button class="ui-button" name="action" value="publish">Publish changes →</button></div></form></main>{{ template "footer" . }}</body></html>

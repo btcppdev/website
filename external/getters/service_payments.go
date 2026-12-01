@@ -8,6 +8,7 @@ import (
 
 	"btcpp-web/internal/config"
 	"btcpp-web/internal/expedition"
+	"btcpp-web/internal/seasonpass"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -128,6 +129,11 @@ func BeginServicePayment(app *config.AppContext, personID, orderID string) (*Ser
 	}
 	if err = requireServiceSales(ctx, tx, quote.ProductCode); err != nil {
 		return nil, err
+	}
+	if quote.ProductCode == seasonpass.ProductCode && status == "pending" {
+		if err = requireSeasonSalesTx(ctx, tx, quote.ResourceID); err != nil {
+			return nil, err
+		}
 	}
 	var attempt ServicePaymentAttempt
 	if status == "pending" && quote.ExpiresAt.After(time.Now()) {
@@ -301,7 +307,7 @@ func recordServicePayment(app *config.AppContext, payment VerifiedServicePayment
 		if !same {
 			return ErrServicePayment
 		}
-		if strings.HasPrefix(quote.ProductCode, "insider.") || quote.ProductCode == expedition.ProductCode {
+		if strings.HasPrefix(quote.ProductCode, "insider.") || quote.ProductCode == expedition.ProductCode || quote.ProductCode == seasonpass.ProductCode {
 			evidence, marshalErr := json.Marshal(payment)
 			if marshalErr != nil {
 				return marshalErr
@@ -330,7 +336,7 @@ func recordServicePayment(app *config.AppContext, payment VerifiedServicePayment
 	if err != nil {
 		return err
 	}
-	if strings.HasPrefix(quote.ProductCode, "insider.") || quote.ProductCode == expedition.ProductCode {
+	if strings.HasPrefix(quote.ProductCode, "insider.") || quote.ProductCode == expedition.ProductCode || quote.ProductCode == seasonpass.ProductCode {
 		evidence, marshalErr := json.Marshal(payment)
 		if marshalErr != nil {
 			return marshalErr

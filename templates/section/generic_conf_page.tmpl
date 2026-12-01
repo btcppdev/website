@@ -635,6 +635,7 @@
     {{ end }}
     {{ end }}
     </div>
+    {{ if and (eq $conf.StartDate.Year 2027) (seasonPassSalesAvailable) }}<p class="rebrand-season-pass-link"><strong>Make it a season.</strong> <a href="/passes">Explore 2027 season passes →</a></p>{{ end }}
   </div>
 </section>
 {{ end }}

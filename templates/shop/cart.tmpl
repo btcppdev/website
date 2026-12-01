@@ -50,7 +50,7 @@
 {{ define "shop_summary" }}
 <aside class="shop-summary">
   <div><span>Subtotal</span><b>{{ merchMoney .SubtotalCents nil }}</b></div>
-  {{if .DiscountCents}}<div><span>Discount included · {{.DiscountCode}}</span><b>−{{merchMoney .DiscountCents nil}}</b></div>{{end}}
+  {{if .DiscountCents}}<div><span>{{if .DiscountCode}}Discount included · {{.DiscountCode}}{{else}}Season pass · 10% off{{end}}</span><b>−{{merchMoney .DiscountCents nil}}</b></div>{{end}}
   <div><span>Tax (calculated at checkout)</span><b>{{ merchMoney .TaxCents nil }}</b></div>
   <div><span>Shipping</span><b>{{ if eq .ShippingCents 0 }}free{{ else }}{{ merchMoney .ShippingCents nil }}{{ end }}</b></div>
   <div class="is-total"><span>Total</span><b>{{ template "shop_amount" (dict "Cents" .TotalCents "Product" nil) }}</b></div>

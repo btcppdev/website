@@ -48,6 +48,7 @@ type MerchVariantInput struct {
 }
 
 type ShopOrderInput struct {
+	SeasonPassDiscount  bool
 	ShopOriginRevisions map[string]int64
 	DiscountCode        string
 	BuyerPersonID       string
@@ -651,7 +652,15 @@ func CreateShopOrder(ctx *config.AppContext, in ShopOrderInput, items []ShopOrde
 	if err != nil {
 		return nil, fmt.Errorf("create shop order: %w", err)
 	}
-	if err = reserveOrganizationDiscount(ctx.DatabaseContext(), tx, order.ID, in.DiscountCode, items, in.DiscountAmountCents); err != nil {
+	if in.SeasonPassDiscount {
+		if in.DiscountCode != "" {
+			return nil, fmt.Errorf("discounts cannot be combined")
+		}
+		err = reserveSeasonMerchDiscount(ctx.DatabaseContext(), tx, in.BuyerPersonID, items, in.DiscountAmountCents)
+	} else {
+		err = reserveOrganizationDiscount(ctx.DatabaseContext(), tx, order.ID, in.DiscountCode, items, in.DiscountAmountCents)
+	}
+	if err != nil {
 		return nil, err
 	}
 	if in.ShippingAddress != nil {

@@ -211,6 +211,7 @@
           </section>
           {{ end }}
         </form>
+        {{ if and (eq .Conf.StartDate.Year 2027) (not .SponsorCheckout) (seasonPassSalesAvailable) }}<p class="checkout-season-pass-link"><a href="/passes">Coming to more events? Explore season passes →</a></p>{{ end }}
 
         <footer class="checkout-footer">
           <span>bitcoin++ 🏆🧡🧑‍💻</span>

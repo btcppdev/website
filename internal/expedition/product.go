@@ -47,6 +47,7 @@ type Installment struct {
 }
 
 type Schedule struct {
+	PatronBenefit bool             `json:"patron_benefit,omitempty"`
 	BetaTrial     bool             `json:"beta_trial,omitempty"`
 	Selections    []CabinSelection `json:"selections,omitempty"`
 	Quantity      int              `json:"quantity"`

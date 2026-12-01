@@ -142,6 +142,13 @@ type personMergeManifest struct {
 }
 
 var personMergeRelationshipSpecs = []mergeRelationshipSpec{
+	{Table: "season_passes", PersonColumn: "person_id", PrimaryKey: []string{"id"}, Label: "season-pass purchases", Immutable: true},
+	{Table: "season_ticket_credits", PersonColumn: "owner_id", PrimaryKey: []string{"id"}, Label: "season tickets", Immutable: true},
+	{Table: "season_benefit_pickups", PersonColumn: "recorded_by", PrimaryKey: []string{"pass_id", "benefit", "event_id"}, Label: "season benefit fulfillment records", Immutable: true},
+	{Table: "ticket_transfers", PersonColumn: "sender_id", PrimaryKey: []string{"id"}, Label: "ticket transfers", Immutable: true},
+	{Table: "ticket_transfers", PersonColumn: "accepted_by", PrimaryKey: []string{"id"}, Label: "accepted ticket transfers", Immutable: true},
+	{Table: "season_catalog", PersonColumn: "updated_by", PrimaryKey: []string{"season"}, Label: "season-pass catalog edits", Immutable: true},
+	{Table: "season_catalog_versions", PersonColumn: "created_by", PrimaryKey: []string{"id"}, Label: "published season-pass catalogs", Immutable: true},
 	{Table: "purchase_invoices", PersonColumn: "person_id", PrimaryKey: []string{"id"}, Label: "purchase invoices"},
 	{Table: "email_account_proofs", PersonColumn: "person_id", PrimaryKey: []string{"service", "proof_id"}, Label: "verified email account links"},
 	{Table: "insider_subscriber_projections", PersonColumn: "person_id", PrimaryKey: []string{"person_id"}, Singleton: true, Label: "Insider status projection"},

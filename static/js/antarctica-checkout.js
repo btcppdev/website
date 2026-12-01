@@ -184,8 +184,9 @@
     if (form.dataset.beta === 'true') Object.values(fare).forEach(f => { f.cents = bitcoin ? 1 : 50; });
     const standard = allocations.reduce((sum, a) => sum + a.quantity * fare[a.type].cents, 0);
     const discounted = allocations.reduce((sum, a) => sum + a.quantity * Math.round(fare[a.type].cents * 95 / 100), 0);
-    const total = full && bitcoin ? discounted : standard;
-    const installment = allocations.reduce((sum, a) => sum + a.quantity * Math.floor(fare[a.type].cents / paymentCount), 0);
+    const patron = form.dataset.patron === "true" && form.dataset.beta !== "true" && !(full && bitcoin);
+    const total = full && bitcoin ? discounted : patron ? allocations.reduce((sum,a)=>sum+a.quantity*Math.round(fare[a.type].cents*97/100),0) : standard;
+    const installment = patron ? Math.floor(total/paymentCount) : allocations.reduce((sum, a) => sum + a.quantity * Math.floor(fare[a.type].cents / paymentCount), 0);
     const totals = document.getElementById('checkout-totals');
     totals.replaceChildren();
     const add = (tag, text) => { const el = document.createElement(tag); el.textContent = text; totals.append(el); };
@@ -203,6 +204,7 @@
     });
     row('Passage subtotal', standard, 'checkout-booking-total');
     if (full && bitcoin && form.dataset.beta !== 'true') row('Bitcoin discount · 5%', -(standard - total), 'checkout-saving');
+    if (patron) row('Patron benefit · 3%', -(standard-total), 'checkout-saving');
     const merch = merchTotal();
     row('Merch · paid at signup', merch);
     row('Estimated booking total · USD', total + merch, 'checkout-booking-total');
@@ -235,8 +237,9 @@
     if (!form.querySelector('[name=terms_accepted]')?.checked) { error.textContent = 'Please read and accept the booking terms.'; return; }
     const plan = form.querySelector('[name=plan]:checked').value;
     const provider = form.querySelector('[name=provider]:checked').value;
-    const expected = allocations.reduce((sum, a) => sum + a.quantity * (plan === 'full' && provider === 'opennode' ? Math.round(fare[a.type].cents * 95 / 100) : fare[a.type].cents), 0);
-    const payload = { csrf: form.dataset.csrf, key: form.dataset.requestKey, spots: Number(party.value), selections: allocations.map(a => ({ berth: a.type, quantity: a.quantity, preference: a.preference })), plan, provider, terms_version: form.querySelector('[name=terms_version]').value, accepted: true, expected_total: expected, expected_due: plan === 'full' ? expected : allocations.reduce((sum, a) => sum + a.quantity * Math.floor(fare[a.type].cents / paymentCount), 0) };
+    const patron = form.dataset.patron === 'true' && form.dataset.beta !== 'true' && !(plan === 'full' && provider === 'opennode');
+    const expected = allocations.reduce((sum, a) => sum + a.quantity * (plan === 'full' && provider === 'opennode' ? Math.round(fare[a.type].cents * 95 / 100) : patron ? Math.round(fare[a.type].cents * 97 / 100) : fare[a.type].cents), 0);
+    const payload = { csrf: form.dataset.csrf, key: form.dataset.requestKey, spots: Number(party.value), selections: allocations.map(a => ({ berth: a.type, quantity: a.quantity, preference: a.preference })), plan, provider, terms_version: form.querySelector('[name=terms_version]').value, accepted: true, expected_total: expected, expected_due: plan === 'full' ? expected : patron ? Math.floor(expected/paymentCount) : allocations.reduce((sum, a) => sum + a.quantity * Math.floor(fare[a.type].cents / paymentCount), 0) };
     // Freeze this attempt after submission: uncertain responses must retry the
     // same reservation, never silently create another hold or charge.
     try { sessionStorage.setItem('antarctica-pending-checkout', JSON.stringify(payload)); } catch (_) {}

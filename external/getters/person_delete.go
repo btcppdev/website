@@ -187,6 +187,8 @@ func DeletePerson(app *config.AppContext, personID, actorID string) error {
 		`UPDATE affiliate_usages SET affiliate_person_id=NULL,affiliate_email=$3 WHERE affiliate_person_id=$1::uuid OR lower(affiliate_email::text)=ANY($4::text[])`,
 		`DELETE FROM organization_applications WHERE submitted_by_person_id=$1::uuid`,
 		`DELETE FROM auth_audit_events WHERE person_id=$1::uuid`,
+		`DELETE FROM ticket_transfers WHERE sender_id=$1::uuid OR accepted_by=$1::uuid OR lower(recipient_email::text)=ANY($4::text[])`,
+		`UPDATE season_passes SET recognition_name='',recognition_public=false WHERE person_id=$1::uuid`,
 		`DELETE FROM sponsor_audit_events WHERE actor_person_id=$1::uuid`,
 		`DELETE FROM person_merge_requests WHERE requester_person_id=$1::uuid OR target_person_id=$1::uuid`,
 		// Snapshots can embed this person's profile/aliases even in another person's

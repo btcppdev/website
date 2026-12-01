@@ -603,7 +603,11 @@ func DashboardEditProposal(w http.ResponseWriter, r *http.Request, ctx *config.A
 			http.Error(w, "update failed", http.StatusInternalServerError)
 			return
 		}
-		http.Redirect(w, r, dashboardRedirect(encHMAC, encEmail, "Talk updated."), http.StatusSeeOther)
+		destination := dashboardRedirect(encHMAC, encEmail, "Talk updated.")
+		if proposal.ScheduleFor != nil {
+			destination = "/dashboard/events/" + url.PathEscape(proposal.ScheduleFor.Tag) + "/talks?flash=" + url.QueryEscape("Talk updated.")
+		}
+		http.Redirect(w, r, destination, http.StatusSeeOther)
 		return
 	}
 
@@ -625,15 +629,16 @@ func DashboardEditProposal(w http.ResponseWriter, r *http.Request, ctx *config.A
 	}
 
 	err = ctx.TemplateCache.ExecuteTemplate(w, "dashboard_edit_talk.tmpl", &EditProposalPage{
-		Proposal:   proposal,
-		Conf:       proposal.ScheduleFor,
-		HMAC:       encHMAC,
-		Email:      encEmail,
-		Locked:     locked,
-		LockReason: lockReason,
-		TalkTypes:  talkTypes,
-		Durations:  []int{5, 20, 30, 45, 60, 90, 120, 180},
-		Year:       helpers.CurrentYear(),
+		FlashMessage: r.URL.Query().Get("flash"),
+		Proposal:     proposal,
+		Conf:         proposal.ScheduleFor,
+		HMAC:         encHMAC,
+		Email:        encEmail,
+		Locked:       locked,
+		LockReason:   lockReason,
+		TalkTypes:    talkTypes,
+		Durations:    []int{5, 20, 30, 45, 60, 90, 120, 180},
+		Year:         helpers.CurrentYear(),
 	})
 	if err != nil {
 		ctx.Err.Printf("/dashboard edit render: %s", err)
@@ -1971,6 +1976,12 @@ func dashboardProfileSuccessRedirect(encHMAC, encEmail, nextURL, flash string) s
 
 func dashboardResourceRedirect(r *http.Request, encHMAC, encEmail, flash string) string {
 	returnTo := strings.TrimSpace(r.FormValue("ReturnTo"))
+	if returnTo == "event" {
+		tag := strings.TrimSpace(r.FormValue("ReturnEvent"))
+		if tag != "" {
+			return "/dashboard/events/" + url.PathEscape(tag) + "/talks?" + url.Values{"flash": {flash}}.Encode()
+		}
+	}
 	if returnTo == "whois_archive" {
 		dest := safeReturnTo(strings.TrimSpace(r.FormValue("ReturnArchivePath")))
 		if dest != "" {

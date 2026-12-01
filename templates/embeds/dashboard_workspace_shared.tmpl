@@ -1,0 +1,65 @@
+{{ define "dashboard_workspace_head" }}
+  {{ template "header" . }}
+  <link rel="stylesheet" href="/static/css/dashboard-workspace.css?v=20261125c">
+  <script src="/static/js/dashboard-workspace.js?v=20261125b" defer></script>
+{{ end }}
+
+{{ define "dashboard_workspace_flash" }}
+{{ if .FlashMessage }}<p class="dw-notice" role="status">{{ .FlashMessage }}</p>{{ end }}
+{{ if .FlashError }}<p class="dw-notice is-error" role="alert">{{ .FlashError }}</p>{{ end }}
+{{ end }}
+
+{{ define "dashboard_event_art" }}
+<picture><source srcset="{{ confAVIF .Tag "leading" }}" type="image/avif"><img src="{{ confOriginal .Tag "leading" }}" alt="" loading="lazy"></picture>
+{{ end }}
+
+{{ define "dashboard_ticket_cards" }}
+{{ $page := .Page }}{{ $eb := .Block }}{{ $conf := $eb.Conf }}
+{{ range $eb.Tickets }}
+<article class="dw-ticket">
+  <a class="dw-ticket-art" href="/dashboard/events/{{ $conf.Tag }}/tickets">
+    {{ template "dashboard_event_art" $conf }}
+    <div><h3>{{ $conf.Desc }}</h3><p>{{ $conf.DateDesc }} · {{ $conf.Location }}</p></div>
+  </a>
+  <div class="dw-ticket-body">
+    <div class="dw-ticket-owner">
+      <div><span class="dw-tag">{{ if eq .Type "season-pass" }}Season ticket{{ else if eq .Type "season-guest" }}+1 ticket{{ else if or (eq .Type "ticket") (eq .Type "genpop") }}Standard ticket{{ else if .Type }}{{ .Type }}{{ else }}Ticket{{ end }}</span>
+      {{ with index $page.TicketDetails .RefID }}<strong>{{ .EffectiveName }}</strong>{{ end }}
+      <small>{{ $page.AccountEmail }}</small></div>
+      {{ if .QRCodeURI }}<button type="button" class="dw-qr-thumb" data-ticket-open="ticket-{{ .RefID }}" aria-label="Show ticket QR code for {{ $conf.Desc }}"><img src="{{ .QRCodeURI | safeURL }}" width="88" height="88" alt="Ticket QR code"></button>{{ end }}
+    </div>
+    {{ with index $page.TicketDetails .RefID }}
+    <dl class="dw-ticket-prefs"><div><dt>Shirt</dt><dd>{{ if .ShirtLabel }}{{ .ShirtLabel }}{{ else }}Not provided{{ end }}</dd></div><div><dt>Food</dt><dd>{{ .DietLabel }}{{ if .DietOther }} · {{ .DietOther }}{{ end }}</dd></div></dl>
+    {{ if .Allergies }}<p class="dw-muted">Allergies / food needs: {{ .Allergies }}</p>{{ end }}
+    {{ end }}
+    <div class="dw-ticket-links">
+      {{ if .QRCodeURI }}<button type="button" class="dw-link" data-ticket-open="ticket-{{ .RefID }}">Show ticket QR →</button>{{ end }}
+      <a href="/ticket/{{ .RefID }}/pdf?type={{ .Type }}&conf={{ .ConfRef }}">Download ticket ↓</a>
+      <a href="/ticket/{{ .RefID }}/details">Shirt &amp; food preferences →</a>
+      <a href="/dashboard/ticket-transfer?ticket={{ .RefID }}">Transfer ticket →</a>
+    </div>
+  </div>
+  {{ if .QRCodeURI }}
+  <dialog id="ticket-{{ .RefID }}" class="dw-ticket-dialog">
+    <button type="button" data-ticket-close class="dw-dialog-close" aria-label="Close ticket">×</button>
+    <h2>{{ $conf.Desc }}</h2><p>{{ $conf.DateDesc }}</p>
+    <img class="dw-full-qr" src="{{ .QRCodeURI | safeURL }}" width="280" height="280" alt="Admission QR code for ticket {{ .RefID }}">
+    {{ with index $page.TicketDetails .RefID }}<strong>{{ .EffectiveName }}</strong>{{ end }}
+    <p class="dw-muted">{{ .RefID }}</p>
+    <div class="dw-links"><a href="/ticket/{{ .RefID }}/pdf?type={{ .Type }}&conf={{ .ConfRef }}">Download ticket ↓</a><a href="/ticket/{{ .RefID }}/details">Edit preferences →</a></div>
+    {{ if $eb.CanBuy }}<a class="ui-button" href="/{{ $conf.Tag }}/checkout">Buy another ticket →</a>{{ end }}
+  </dialog>
+  {{ end }}
+</article>
+{{ end }}
+{{ end }}
+
+{{ define "dashboard_workspace_management" }}
+{{ $eb := . }}{{ $conf := .Conf }}
+<div class="dw-action-grid">
+  {{ if eq $eb.AdminRole "admin" }}<a href="/{{ $conf.Tag }}/admin/season-passes"><strong>Season-pass attendees →</strong><span>Booklet names, pickup benefits, and VIP invitations</span></a><a href="/{{ $conf.Tag }}/admin"><strong>Event administration →</strong><span>Schedule, tickets, speakers, and setup</span></a>{{ end }}
+  {{ if $eb.AdminRole }}<a href="/{{ $conf.Tag }}/volcoord"><strong>Volunteer coordination →</strong><span>Jobs, shifts, and volunteers</span></a>{{ end }}
+  {{ if $eb.IsHackathonManager }}<a href="/{{ $conf.Tag }}/admin/hackathon"><strong>Hackathon administration →</strong><span>Projects, judging, and awards</span></a>{{ end }}
+  {{ if $eb.IsHackathonJudge }}<a href="/{{ $conf.Tag }}/hackathon/judging"><strong>{{ $eb.HackathonJudgeActionLabel }} →</strong><span>{{ $eb.HackathonJudgeActionHint }}</span></a>{{ end }}
+</div>
+{{ end }}

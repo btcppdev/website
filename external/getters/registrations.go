@@ -497,6 +497,7 @@ func AddTickets(ctx *config.AppContext, entry *types.Entry, src string) error {
 				locale = EXCLUDED.locale,
 				revoked = false
 			WHERE registrations.revoked_before_account_deletion IS NULL
+ AND NOT EXISTS(SELECT 1 FROM ticket_transfers t WHERE t.registration_id=registrations.id AND t.accepted_at IS NOT NULL)
 		`, refID, entry.ID, entry.ConfRef, discountRef, item.Type, email,
 			item.Desc, amountPaid, entry.Currency, src, entry.Created, types.RegistrationLocale(entry.Locale), ticketID)
 		if err != nil {

@@ -127,7 +127,12 @@ func queryServiceEntitlements(ctx context.Context, reader serviceAccessReader, p
           `+servicePurchaseAccessSQL+`
         )
 		AND (e.starts_at IS NULL OR e.starts_at<=$2) AND (e.ends_at IS NULL OR e.ends_at>$2)
-		ORDER BY e.created_at,e.id`, personID, at)
+        UNION ALL
+        SELECT p.id::text,'alerts.projects-50.annual','seasonpass.2027',1,'2027-01-01T00:00:00Z'::timestamptz,'2028-01-01T00:00:00Z'::timestamptz
+        FROM season_passes p WHERE p.person_id=$1 AND (p.plan_snapshot->>'Alerts')::boolean AND `+validSeasonPassSQL+`
+        AND $2>='2027-01-01T00:00:00Z'::timestamptz AND $2<'2028-01-01T00:00:00Z'::timestamptz
+        AND NOT EXISTS(SELECT 1 FROM service_entitlements se JOIN service_purchase_requests sr ON sr.id=se.purchase_id JOIN shop_orders so ON so.id=sr.order_id WHERE se.person_id=$1 AND se.product_code='alerts.projects-50.annual' AND se.revoked_at IS NULL AND so.status='paid' AND se.starts_at<=$2 AND se.ends_at>$2)
+        ORDER BY 1`, personID, at)
 	if err != nil {
 		return nil, err
 	}

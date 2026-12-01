@@ -459,9 +459,10 @@ func Dashboard(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {
 	pendingOrgInviteCount := pendingOrganizationInviteCount(ctx, personID, "/dashboard")
 	showSponsors := hasManagedSponsorOrganization(ctx, personID, "/dashboard")
 
-	err = ctx.TemplateCache.ExecuteTemplate(w, "dashboard.tmpl", &DashboardPage{
+	page := &DashboardPage{
 		TicketDetails:               ticketDetails,
 		Name:                        name,
+		AccountEmail:                email,
 		Hometown:                    hometown,
 		Photo:                       photo,
 		Email:                       encodedEmail,
@@ -501,7 +502,24 @@ func Dashboard(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {
 		POSPurchases:                posPurchases,
 		BaseURI:                     ctx.Env.GetURI(),
 		Year:                        helpers.CurrentYear(),
-	})
+	}
+	page.SeasonPass, err = getters.PersonSeasonPass(ctx, personID)
+	if err != nil {
+		ctx.Err.Printf("dashboard season pass: %v", err)
+	}
+	page.SeasonCredits, err = getters.PersonSeasonTickets(ctx, personID)
+	if err != nil {
+		ctx.Err.Printf("dashboard season tickets: %v", err)
+	}
+	templateName := "dashboard.tmpl"
+	if tag := mux.Vars(r)["eventTag"]; tag != "" {
+		if !page.selectEventWorkspace(tag, mux.Vars(r)["eventSection"]) {
+			http.NotFound(w, r)
+			return
+		}
+		templateName = "dashboard_event.tmpl"
+	}
+	err = ctx.TemplateCache.ExecuteTemplate(w, templateName, page)
 	if err != nil {
 		http.Error(w, "Unable to load page, please try again later", http.StatusInternalServerError)
 		ctx.Err.Printf("/dashboard ExecuteTemplate failed: %s", err)

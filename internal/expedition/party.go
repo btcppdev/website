@@ -58,3 +58,30 @@ func QuoteParty(spots int, selections []CabinSelection, plan, provider string, n
 	}
 	return q, nil
 }
+
+// QuotePatronParty applies the best available offer. A Patron's 3% does not
+// stack with the existing 5% full-Bitcoin offer. Freeze installment rounding.
+func QuotePatronParty(spots int, selections []CabinSelection, plan, provider string, now time.Time, patron bool) (PartyQuote, error) {
+	q, e := QuoteParty(spots, selections, plan, provider, now)
+	if e != nil || !patron || (plan == Full && provider == Bitcoin) {
+		return q, e
+	}
+	var total int64
+	for _, a := range selections {
+		s, err := NewSchedule(a.Berth, Full, Stripe, now)
+		if err != nil {
+			return PartyQuote{}, err
+		}
+		total += int64(a.Quantity) * ((s.StandardCents*97 + 50) / 100)
+	}
+	q.TotalCents = total
+	n := int64(len(q.Installments))
+	if n == 0 {
+		return PartyQuote{}, ErrInvalid
+	}
+	for i := range q.Installments {
+		q.Installments[i].Cents = total / n
+	}
+	q.Installments[len(q.Installments)-1].Cents += total % n
+	return q, nil
+}

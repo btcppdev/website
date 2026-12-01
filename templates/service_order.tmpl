@@ -49,7 +49,7 @@
 </form>
 {{ end }}
 <p><a href="/services/orders/{{ .Order.PublicID }}">Refresh payment status</a></p>
-{{ if .ReturnURL }}<p><a class="service-primary" href="{{ .ReturnURL }}">Go to My alerts →</a></p>{{ end }}
+{{ if .ReturnURL }}<p><a class="service-primary" href="{{ .ReturnURL }}">{{ if eq .Order.Quote.ProductCode "seasonpass.2027" }}Go to your season pass →{{ else }}Go to My alerts →{{ end }}</a></p>{{ end }}
 <p><a href="/dashboard/orders">View all your orders</a></p>
 </div>
 </section>

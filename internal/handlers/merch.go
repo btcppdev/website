@@ -746,6 +746,7 @@ func ShopCheckoutCreate(w http.ResponseWriter, r *http.Request, ctx *config.AppC
 		PaymentProvider:     paymentMethod,
 		Currency:            "USD",
 		SubtotalCents:       page.SubtotalCents + page.DiscountCents,
+		SeasonPassDiscount:  page.DiscountCode == "" && page.DiscountCents > 0,
 		DiscountAmountCents: page.DiscountCents, DiscountCode: page.DiscountCode, ShopOriginRevisions: shopOriginRevisions(cart),
 		ShippingAmountCents: page.ShippingCents,
 		SalesTaxAmountCents: page.TaxCents,
@@ -2085,6 +2086,22 @@ func loadShopCart(ctx *config.AppContext, r *http.Request) ([]*shopCartItem, err
 		}
 		if e != nil && selectionError == nil {
 			selectionError = fmt.Errorf("Discount unavailable. Remove the code or apply another one before checking out.")
+		}
+	}
+	if ctx.Session.GetString(r.Context(), shopDiscountSessionKey) == "" {
+		if id, e := auth.Resolve(r, ctx); e == nil && id != nil && id.PersonID != "" {
+			eligible, e := getters.HasSeasonBenefit(ctx, id.PersonID, "merch-discount", time.Now())
+			if e != nil && selectionError == nil {
+				selectionError = fmt.Errorf("Unable to check your pass discount. Please try again.")
+			}
+			if eligible {
+				for _, item := range out {
+					perUnit := item.OriginalUnitPriceCents * 10 / 100
+					item.DiscountAmountCents = perUnit * item.Qty
+					item.UnitPriceCents = item.OriginalUnitPriceCents - perUnit
+					item.LineTotalCents = item.UnitPriceCents * item.Qty
+				}
+			}
 		}
 	}
 	return out, selectionError

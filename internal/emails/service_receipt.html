@@ -20,6 +20,7 @@
 </table>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" bgcolor="#171717" style="background:#171717"><a href="{{.ReceiptURL}}" style="display:block;padding:17px 20px;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;line-height:1.5">View or print your receipt</a></td></tr></table>
 <p style="margin:12px 0 24px;color:#65605a;font-size:12px;line-height:1.6">Sign in to your bitcoin++ account to view this purchase.</p>
+{{if .Season}}<p><a href="{{.PassURL}}" style="color:#343638">Book your season tickets →</a></p>{{end}}
 {{if .Alerts}}<p style="margin:0 0 20px;font-size:14px;line-height:1.6"><a href="https://alerts.btcpp.dev/alerts" style="color:#171717;text-decoration:underline">Manage your Alerts subscriptions</a></p>{{end}}
 <p style="margin:0;padding-top:20px;border-top:1px solid #ded8cf;font-size:12px;line-height:1.7;color:#65605a">Questions about this payment? <a href="mailto:inbox@btcpp.dev" style="color:#171717">inbox@btcpp.dev</a><br>This receipt is separate from release notifications and newsletters.</p>
 </td></tr></table>

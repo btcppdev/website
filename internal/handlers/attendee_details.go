@@ -184,9 +184,31 @@ func renderTicketAttendeeDetails(w http.ResponseWriter, r *http.Request, app *co
 // Saved choices and transferred tickets are never overwritten by defaults.
 func prefillTicketAttendeeDefaults(rows []*types.TicketAttendeeDetails, personID string) {
 	for _, row := range rows {
-		if row.Version != 0 || row.IsBuyer {
+		if row.Version != 0 {
 			return
 		}
+	}
+	// Season redemption already identifies the holder's own ticket. Populate
+	// its unsaved form from their profile without changing saved or guest rows.
+	for _, row := range rows {
+		if !row.IsBuyer {
+			continue
+		}
+		if personID != "" && row.OwnerPersonID == personID {
+			if row.Name == "" {
+				row.Name = row.ProfileName
+			}
+			if row.TShirt == "" {
+				row.TShirt = row.ProfileShirt
+			}
+			if row.Diet == "" {
+				row.Diet, row.DietOther = row.ProfileDiet, row.ProfileDietOther
+			}
+			if row.Allergies == "" {
+				row.Allergies = row.ProfileAllergies
+			}
+		}
+		return
 	}
 	for _, row := range rows {
 		if (personID != "" && row.OwnerPersonID == personID) || (personID == "" && len(rows) == 1 && row.ProfileShirt != "") {

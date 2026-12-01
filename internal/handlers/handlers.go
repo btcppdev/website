@@ -496,13 +496,14 @@ func loadTemplates(ctx *config.AppContext) error {
 			}
 			return raw
 		},
-		"agendaSessionsForVenue": agendaSessionsForVenue,
-		"agendaTypeClass":        agendaTypeClass,
-		"agendaTypeLabel":        agendaTypeLabel,
-		"agendaDayHeight":        agendaDayHeight,
-		"agendaSessionTop":       agendaSessionTop,
-		"agendaSessionHeight":    agendaSessionHeight,
-		"agendaHourMarks":        agendaHourMarks,
+		"agendaSessionsForVenue":   agendaSessionsForVenue,
+		"agendaTypeClass":          agendaTypeClass,
+		"agendaTypeLabel":          agendaTypeLabel,
+		"agendaDayHeight":          agendaDayHeight,
+		"agendaSessionTop":         agendaSessionTop,
+		"agendaSessionHeight":      agendaSessionHeight,
+		"agendaHourMarks":          agendaHourMarks,
+		"seasonPassSalesAvailable": func() bool { return getters.SeasonPassSalesAvailable(ctx) },
 		"navConfs": func() NavConfList {
 			return buildNavConfList(ctx)
 		},
@@ -955,6 +956,8 @@ func redirectTrailingSlash(h http.Handler) http.Handler {
 
 func Routes(app *config.AppContext) (http.Handler, error) {
 	r := mux.NewRouter()
+	// Register /passes/checkout before the event /{conf}/checkout route.
+	registerSeasonPassRoutes(r, app)
 	registerEventTracks(r, app)
 	metrics := appmetrics.New("btcpp_web", func() ([]types.BusinessMetricCount, error) {
 		return getters.ListBusinessMetricCounts(app)
@@ -1385,6 +1388,9 @@ func Routes(app *config.AppContext) (http.Handler, error) {
 	r.HandleFunc("/dashboard", func(w http.ResponseWriter, r *http.Request) {
 		Dashboard(w, r, app)
 	}).Methods("GET", "POST")
+	for _, path := range []string{"/dashboard/events/{eventTag}", "/dashboard/events/{eventTag}/{eventSection}"} {
+		r.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) { Dashboard(w, r, app) }).Methods("GET")
+	}
 	r.HandleFunc("/dashboard/hackathons", func(w http.ResponseWriter, r *http.Request) {
 		DashboardHackathons(w, r, app)
 	}).Methods("GET")
@@ -7068,6 +7074,12 @@ func HandleCheckout(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 		} else {
 			form.ReservationID, err = getters.ReserveTickets(ctx, conf, tix, form.Count, form.Email, provider)
 		}
+		if err == nil {
+			err = getters.ReserveSeasonDiscounts(ctx, form.ReservationID, form.DiscountRef, form.Count)
+			if err != nil {
+				_ = getters.ReleaseTicketReservation(ctx, form.ReservationID, provider, "")
+			}
+		}
 		if err != nil {
 			if shopOrderID != "" {
 				_ = getters.CancelShopOrder(ctx, shopOrderID, "", "ticket option unavailable")
@@ -7490,6 +7502,29 @@ func StripeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
+		if attemptID := checkout.Metadata["service-attempt-id"]; attemptID != "" {
+			payment, e := getters.GetServicePaymentContext(ctx, attemptID)
+			if e != nil || payment.OrderID != checkout.Metadata["service-order-id"] || payment.Quote.Provider != "stripe" || payment.Quote.TotalCents != checkout.AmountTotal {
+				http.Error(w, "Invalid expired checkout", 400)
+				return
+			}
+			if payment.Quote.ProductCode == "seasonpass.2027" {
+				if event.Livemode != ctx.Env.Prod || checkout.Livemode != ctx.Env.Prod || checkout.Mode != "payment" || checkout.Currency != "usd" || checkout.Metadata["checkout-kind"] != "service" {
+					http.Error(w, "Invalid payment session", 400)
+					return
+				}
+				if e = getters.BindServicePayment(ctx, attemptID, "stripe", checkout.ID); e != nil {
+					http.Error(w, "Unable to verify expired checkout", 500)
+					return
+				}
+				if e = getters.ExpireSeasonPassAttempt(ctx, attemptID, "stripe", checkout.ID); e != nil {
+					http.Error(w, "Unable to expire checkout", 500)
+					return
+				}
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+		}
 		if err := getters.ReleaseTicketReservation(ctx, checkout.Metadata["ticket-reservation-id"], "stripe", checkout.ID); err != nil {
 			http.Error(w, "Unable to release ticket reservation", http.StatusInternalServerError)
 			return
@@ -7533,6 +7568,10 @@ func StripeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 				checkout.AmountTotal != paymentContext.Quote.TotalCents {
 				ctx.Err.Printf("Stripe Insider checkout %s does not match its service order: %v", checkout.ID, err)
 				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if paymentContext.Quote.ProductCode == "seasonpass.2027" && (event.Livemode != ctx.Env.Prod || checkout.Livemode != ctx.Env.Prod || checkout.Mode != "payment" || checkout.Metadata["checkout-kind"] != "service") {
+				http.Error(w, "Invalid payment session", 400)
 				return
 			}
 			// The signed webhook can repair a missing reference left by an

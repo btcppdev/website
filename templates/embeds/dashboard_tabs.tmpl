@@ -1,6 +1,7 @@
 {{ define "dashboard_tabs" }}
 <nav class="dashboard-tabs" aria-label="Dashboard sections">
   <a href="/dashboard" class="dashboard-tab{{ if eq .Active "overview" }} is-active{{ end }}"{{ if eq .Active "overview" }} aria-current="page"{{ end }}>/overview</a>
+  <a href="/dashboard/passes" class="dashboard-tab{{ if eq .Active "passes" }} is-active{{ end }}">/season passes</a>
   <a href="/dashboard/orgs" class="dashboard-tab{{ if eq .Active "orgs" }} is-active{{ end }}"{{ if eq .Active "orgs" }} aria-current="page"{{ end }}>/orgs{{ if .PendingOrgInviteCount }} <span class="dashboard-tab__badge" aria-label="{{ .PendingOrgInviteCount }} pending organization invitation{{ if ne .PendingOrgInviteCount 1 }}s{{ end }}">{{ .PendingOrgInviteCount }}</span>{{ end }}</a>
   {{ if .ShowHackathons }}
   <a href="/dashboard/hackathons" class="dashboard-tab{{ if eq .Active "hackathons" }} is-active{{ end }}"{{ if eq .Active "hackathons" }} aria-current="page"{{ end }}>/hackathons</a>
@@ -11,6 +12,7 @@
   {{ if .ShowAdmin }}
   <a href="/admin" class="dashboard-tab{{ if eq .Active "admin" }} is-active{{ end }}"{{ if eq .Active "admin" }} aria-current="page"{{ end }}>/admin</a>
   {{ end }}
+  {{ if .ShowAffiliates }}<a href="/dashboard/affiliate" class="dashboard-tab{{ if eq .Active "affiliates" }} is-active{{ end }}">/affiliates</a>{{ end }}
   <a href="/dashboard/orders" class="dashboard-tab{{ if eq .Active "billing" }} is-active{{ end }}"{{ if eq .Active "billing" }} aria-current="page"{{ end }}>/purchases &amp; billing</a>
   {{ if and .ShowAdmin (insiderVisible) }}
   <a href="/dashboard/insider" class="dashboard-tab{{ if eq .Active "insider" }} is-active{{ end }}"{{ if eq .Active "insider" }} aria-current="page"{{ end }}>/insider</a>

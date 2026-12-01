@@ -22,6 +22,10 @@ func expeditionStripeCheckout(ctx context.Context, app *config.AppContext, buyer
 	if order.Quote.ProductCode != expedition.ProductCode || order.Quote.Provider != expedition.Stripe {
 		return "", getters.ErrServicePayment
 	}
+	return oneTimeServiceStripeCheckout(ctx, app, buyer, order)
+}
+
+func oneTimeServiceStripeCheckout(ctx context.Context, app *config.AppContext, buyer string, order *getters.ServiceOrderView) (string, error) {
 	attempt, err := getters.BeginServicePayment(app, buyer, order.ID)
 	if err != nil {
 		return "", err

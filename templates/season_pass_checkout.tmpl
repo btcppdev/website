@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="en"><head><title>{{ .Plan.Name }} checkout · bitcoin++</title>{{ template "dashboard_workspace_head" . }}<link rel="stylesheet" href="/static/css/season-passes.css?v=20261125b"></head><body class="btcpp-dashboard-page dashboard-workspace">{{ template "mainnav" . }}<main class="dw-shell dw-editor">
+<a class="dw-back" href="/passes">← Season passes</a><h1>{{ if .Pass }}Upgrade to {{ end }}<em>{{ .Plan.Name }}.</em></h1><p>2027 season · {{ .Plan.Tickets }} included event tickets</p>
+{{ if .Error }}<p class="dw-notice is-error" role="alert">{{ .Error }}</p>{{ end }}
+<ul class="sp-included">{{ range .Plan.BenefitLabels }}<li>{{ . }}</li>{{ end }}</ul>
+<form method="post" action="/passes/checkout" class="sp-form"><input type="hidden" name="csrf" value="{{ .CSRF }}"><input type="hidden" name="request_key" value="{{ .RequestKey }}"><input type="hidden" name="catalog_id" value="{{ .CatalogID }}"><input type="hidden" name="tier" value="{{ .Plan.Key }}">
+<p>Your pass will be added to <strong>{{ .Email }}</strong>.</p>
+<fieldset><legend>Pay with</legend><label class="sp-payment"><input type="radio" name="provider" value="opennode" {{ if .CanBitcoin }}checked{{ else }}disabled{{ end }}><span>Bitcoin</span><strong>{{ .BitcoinPrice }}</strong></label><label class="sp-payment"><input type="radio" name="provider" value="stripe" {{ if not .CanStripe }}disabled{{ else if not .CanBitcoin }}checked{{ end }}><span>Card <small>Includes 5% surcharge</small></span><strong>{{ .CardPrice }}</strong></label></fieldset>
+{{ if and (not .CanStripe) (not .CanBitcoin) }}<p class="dw-notice">Payment providers are not configured on this local site.</p>{{ end }}
+<p class="dw-muted">All sales final. Redeem before sellout and at least 48 hours before first doors. Merch and canvases are event pickup only.</p>
+<label class="sp-check"><input type="checkbox" name="terms" value="accepted" required><span>I agree to the <a href="/passes/terms" target="_blank" rel="noopener">season-pass terms</a>.</span></label>
+<button type="submit" class="ui-button" {{ if and (not .CanStripe) (not .CanBitcoin) }}disabled{{ end }}>Continue to payment →</button>
+</form></main>{{ template "footer" . }}</body></html>

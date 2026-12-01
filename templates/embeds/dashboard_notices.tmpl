@@ -1,0 +1,73 @@
+{{ define "dashboard_notices" }}
+{{ if .PendingSpeakerInvitations }}
+<section id="speaker-invitations" class="dashboard-invitation-panel dashboard-workspace-panel">
+  <h2>You’re invited to speak.</h2>
+  <p>Review each invitation, complete any missing talk details, and let the organizers know whether you can join.</p>
+  <div class="dashboard-invitation-list">
+    {{ range .PendingSpeakerInvitations }}
+    <article class="dashboard-invitation-card">
+      <div>
+        <strong>{{ if hasPrefix .Title "TBD (" }}{{ if .ScheduleFor }}{{ .ScheduleFor.Desc }}{{ else }}bitcoin++{{ end }} speaker invitation{{ else }}{{ .Title }}{{ end }}</strong>
+        <span>{{ if .ScheduleFor }}{{ .ScheduleFor.DateDesc }}{{ if .ScheduleFor.Location }} · {{ .ScheduleFor.Location }}{{ end }}{{ end }}</span>
+      </div>
+      <div class="dashboard-invitation-actions">
+        {{ if and (hasPrefix .Title "TBD (") .InviteToken }}
+        <a href="/invite-speaker/{{ .ID }}?t={{ .InviteToken | urlquery }}">Complete invitation →</a>
+        {{ else }}
+        <form method="POST" action="/dashboard/talks/{{ .ID }}/accept"><button type="submit">Accept invitation</button></form>
+        {{ end }}
+        <form method="POST" action="/dashboard/talks/{{ .ID }}/decline"><button type="submit" class="is-secondary">Decline</button></form>
+      </div>
+    </article>
+    {{ end }}
+  </div>
+</section>
+{{ end }}
+
+{{ if .TicketEntitlements }}
+<section id="hackathon-ticket-awards" class="dashboard-affiliate dashboard-affiliate-cta{{ if eq .UnclaimedTicketEntitlements 0 }} dashboard-affiliate-cta--complete{{ end }}">
+  <a class="dashboard-affiliate-cta__link" href="/dashboard/tickets" aria-label="Open hackathon ticket awards">
+    <div class="dashboard-affiliate__copy">
+      {{ if gt .UnclaimedTicketEntitlements 0 }}
+      <div class="dashboard-affiliate__title"><h2>You have {{ .UnclaimedTicketEntitlements }} ticket reward{{ if ne .UnclaimedTicketEntitlements 1 }}s{{ end }} ready to claim.</h2></div>
+      <p>Choose a future bitcoin++ event and claim each person-bound ticket from your ticket awards page.</p>
+      {{ else }}
+      <div class="dashboard-affiliate__title"><h2>Your ticket {{ if eq (len .TicketEntitlements) 1 }}reward has{{ else }}rewards have{{ end }} been claimed.</h2></div>
+      <p>View the event {{ if eq (len .TicketEntitlements) 1 }}ticket{{ else }}tickets{{ end }} issued from your hackathon awards.</p>
+      {{ end }}
+    </div>
+    <div class="dashboard-affiliate-cta__side"><span class="dashboard-affiliate-cta__button">{{ if gt .UnclaimedTicketEntitlements 0 }}View and claim tickets{{ else }}View claimed tickets{{ end }} →</span></div>
+  </a>
+</section>
+{{ end }}
+
+
+{{ end }}
+{{ define "dashboard_purchases" }}
+{{ if or .RecentShopOrders .POSPurchases }}
+<section id="purchases" class="dashboard-purchase-ledger dashboard-workspace-panel">
+  <div class="dashboard-purchase-ledger__head">
+    <h2 class="dashboard-section-title">Recent purchases</h2>
+    <a href="/dashboard/orders">purchases &amp; billing &rarr;</a>
+  </div>
+  <div class="dashboard-purchase-ledger__rows">
+    {{ range .RecentShopOrders }}
+    <article class="dashboard-purchase-row">
+      <div class="dashboard-purchase-row__main">
+        <strong><a href="/dashboard/orders/{{ .PublicID }}">{{ .PublicID }}</a></strong>
+        <span>{{ .CreatedAt.Format "Jan 2, 2006" }} · {{ .Status }} · {{ .CheckoutKind }}</span>
+      </div>
+      <div class="dashboard-purchase-row__side">
+        <strong>{{ merchMoney .TotalCents nil }}</strong>
+        <a href="/dashboard/orders/{{ .PublicID }}">view</a>
+        <a href="/dashboard/orders/{{ .PublicID }}/receipt">receipt</a>
+      </div>
+    </article>
+    {{ end }}
+ {{ template "pos_purchase_rows" . }}
+  </div>
+</section>
+{{ end }}
+
+
+{{ end }}

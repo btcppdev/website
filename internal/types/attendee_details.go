@@ -64,8 +64,12 @@ func (d *TicketAttendeeDetails) DietLabel() string { return DietaryPreferenceLab
 
 func (d *TicketAttendeeDetails) TicketLabel() string {
 	switch d.Type {
-	case "genpop", "general":
+	case "genpop", "general", "ticket":
 		return "Standard"
+	case "season-pass":
+		return "Season ticket"
+	case "season-guest":
+		return "+1 ticket"
 	case "local":
 		return "Local"
 	case "student":

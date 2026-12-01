@@ -15,6 +15,7 @@ import (
 	"btcpp-web/external/getters"
 	"btcpp-web/internal/config"
 	"btcpp-web/internal/expedition"
+	"btcpp-web/internal/seasonpass"
 	"btcpp-web/internal/servicebilling"
 	"btcpp-web/internal/servicestripe"
 
@@ -337,7 +338,7 @@ func settleInsiderServicePayment(ctx context.Context, app *config.AppContext, pa
 	if err != nil {
 		return err
 	}
-	if !strings.HasPrefix(purchase.Quote.ProductCode, "insider.") && purchase.Quote.ProductCode != expedition.ProductCode {
+	if !strings.HasPrefix(purchase.Quote.ProductCode, "insider.") && purchase.Quote.ProductCode != expedition.ProductCode && purchase.Quote.ProductCode != seasonpass.ProductCode {
 		return getters.ErrServicePayment
 	}
 	// The shared ledger correctly rejects a provider event ID replayed with a
@@ -352,7 +353,7 @@ func settleInsiderServicePayment(ctx context.Context, app *config.AppContext, pa
 	if err := getters.RecordServicePayment(app, payment); err != nil {
 		return err
 	}
-	if purchase.Quote.ProductCode == expedition.ProductCode {
+	if purchase.Quote.ProductCode == expedition.ProductCode || purchase.Quote.ProductCode == seasonpass.ProductCode {
 		if err := getters.FinalizeServiceTax(ctx, app, purchase.OrderID); err != nil {
 			return err
 		}

@@ -22,6 +22,7 @@ type antarcticaBerth struct {
 const antarcticaBookingInformationUpdated = "October 24, 2026"
 
 type antarcticaPage struct {
+	PatronBenefit                      bool
 	PaymentDates                       []time.Time
 	PaymentCount                       int
 	PaymentShare, InstallmentDatesJSON string

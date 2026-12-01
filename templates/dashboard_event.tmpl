@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><title>{{ .Event.Conf.Desc }} · Your event · bitcoin++</title>{{ template "dashboard_workspace_head" . }}</head>
+<body class="btcpp-dashboard-page dashboard-workspace">
+{{ template "mainnav" . }}
+{{ template "dashboard_tabs" (dict "Active" "overview" "ShowHackathons" .HasHackathonProjects "ShowSponsors" .ShowSponsors "ShowAdmin" .IsGlobalAdmin "ShowAffiliates" .HasAnyTicket "PendingOrgInviteCount" .PendingOrgInviteCount) }}
+<main class="dw-shell">
+  <a class="dw-back" href="/dashboard">← Your dashboard</a>
+  {{ template "dashboard_workspace_flash" . }}
+  {{ $eb := .Event }}{{ $conf := $eb.Conf }}
+  <header class="dw-event-hero">{{ template "dashboard_event_art" $conf }}<div><h1>{{ $conf.Desc }}</h1><p>{{ $conf.DateDesc }} · {{ $conf.Location }}</p><a href="/{{ $conf.Tag }}">Event page ↗</a></div></header>
+  <nav class="dw-tabs" aria-label="Event workspace">
+    <a href="/dashboard/events/{{ $conf.Tag }}" {{ if eq .EventSection "overview" }}aria-current="page"{{ end }}>Overview</a>
+    <a href="/dashboard/events/{{ $conf.Tag }}/tickets" {{ if eq .EventSection "tickets" }}aria-current="page"{{ end }}>Tickets</a>
+    {{ if or $eb.SpeakerConf $conf.TalksOpen }}<a href="/dashboard/events/{{ $conf.Tag }}/talks" {{ if eq .EventSection "talks" }}aria-current="page"{{ end }}>Talks</a>{{ end }}
+    {{ if or $eb.VolApp $conf.VolunteerOpen }}<a href="/dashboard/events/{{ $conf.Tag }}/volunteering" {{ if eq .EventSection "volunteering" }}aria-current="page"{{ end }}>Volunteering</a>{{ end }}
+    {{ if $eb.SatelliteEvents }}<a href="/dashboard/events/{{ $conf.Tag }}/satellites" {{ if eq .EventSection "satellites" }}aria-current="page"{{ end }}>Satellite events</a>{{ end }}
+    {{ if or $eb.AdminRole $eb.IsHackathonManager $eb.IsHackathonJudge }}<a href="/dashboard/events/{{ $conf.Tag }}/management" {{ if eq .EventSection "management" }}aria-current="page"{{ end }}>Management</a>{{ end }}
+  </nav>
+  {{ if or (eq .EventSection "overview") (eq .EventSection "tickets") }}
+  <section class="dw-section"><div class="dw-heading"><h2>Your tickets</h2>{{ if $eb.CanBuy }}<a href="/{{ $conf.Tag }}/checkout">{{ if $eb.Tickets }}Buy another ticket{{ else }}Buy tickets{{ end }} →</a>{{ end }}</div>
+    {{ if $eb.Tickets }}<div class="dw-ticket-grid">{{ template "dashboard_ticket_cards" (dict "Page" . "Block" $eb) }}</div>{{ else }}<p class="dw-muted">No tickets for this event yet.</p>{{ end }}
+  </section>{{ end }}
+  {{ if eq .EventSection "overview" }}
+    {{ if $eb.SpeakerConf }}<section class="dw-panel"><div class="dw-heading"><h2>Your talks</h2><a href="/dashboard/profile?next=/dashboard/events/{{ $conf.Tag }}">Edit speaker profile →</a></div>{{ range $eb.SpeakerConf.Proposals }}<div class="dw-quick-talk"><strong>{{ .Title }}</strong><span class="dw-muted">{{ .Status }}</span><a href="/dashboard/talks/{{ .ID }}/{{ if or (eq .Status "TheyDecline") (eq .Status "WeDecline") (eq .Status "Rejected") }}details{{ else }}edit{{ end }}">{{ if or (eq .Status "TheyDecline") (eq .Status "WeDecline") (eq .Status "Rejected") }}View talk{{ else }}Edit talk{{ if .ConfTalk }} / upload slides{{ end }}{{ end }} →</a></div>{{ end }}<a class="dw-link" href="/dashboard/events/{{ $conf.Tag }}/talks">Manage talks &amp; resources →</a></section>{{ else if $conf.TalksOpen }}<p><a class="dw-link" href="/talk/{{ $conf.Tag }}?from=dashboard">Apply to speak →</a></p>{{ end }}
+    {{ if $eb.VolApp }}<section class="dw-panel"><h2>Your volunteering</h2><p>{{ $eb.VolApp.Status }}{{ if $eb.VolApp.WorkShifts }} · {{ len $eb.VolApp.WorkShifts }} shifts{{ end }}</p><a class="dw-link" href="/dashboard/events/{{ $conf.Tag }}/volunteering">View shifts &amp; orientation →</a></section>{{ else if $conf.VolunteerOpen }}<p><a class="dw-link" href="/volunteer/{{ $conf.Tag }}">Volunteer →</a></p>{{ end }}
+    {{ if $eb.SatelliteEvents }}<p><a class="dw-link" href="/dashboard/events/{{ $conf.Tag }}/satellites">Manage satellite events →</a></p>{{ end }}
+    {{ template "dashboard_workspace_management" $eb }}
+  {{ else if eq .EventSection "talks" }}{{ template "dashboard_workspace_talks" (dict "Page" . "Block" $eb) }}
+  {{ else if eq .EventSection "volunteering" }}{{ template "dashboard_workspace_volunteering" (dict "Page" . "Block" $eb) }}
+  {{ else if eq .EventSection "satellites" }}{{ template "dashboard_workspace_satellites" (dict "Page" . "Block" $eb) }}
+  {{ else if eq .EventSection "management" }}<h2>Event management</h2>{{ template "dashboard_workspace_management" $eb }}{{ end }}
+</main>{{ template "footer" . }}</body></html>

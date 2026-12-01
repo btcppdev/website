@@ -14,6 +14,7 @@ import (
 	"btcpp-web/internal/auth"
 	"btcpp-web/internal/config"
 	"btcpp-web/internal/expedition"
+	"btcpp-web/internal/seasonpass"
 	"btcpp-web/internal/servicebilling"
 	"github.com/gorilla/mux"
 	"github.com/jackc/pgx/v5"
@@ -85,7 +86,7 @@ func ServiceOrder(w http.ResponseWriter, r *http.Request, app *config.AppContext
 }
 
 func serviceOrderCanPay(order *getters.ServiceOrderView, app *config.AppContext, now time.Time) bool {
-	available := app != nil && app.Env != nil && ((order.Quote.Provider == "opennode" && strings.TrimSpace(app.Env.OpenNode.Key) != "") || (order.Quote.Provider == "stripe" && order.Quote.ProductCode == expedition.ProductCode && app.Env.StripeKey != ""))
+	available := app != nil && app.Env != nil && ((order.Quote.Provider == "opennode" && strings.TrimSpace(app.Env.OpenNode.Key) != "") || (order.Quote.Provider == "stripe" && (order.Quote.ProductCode == expedition.ProductCode || order.Quote.ProductCode == seasonpass.ProductCode) && app.Env.StripeKey != ""))
 	if order.Quote.ProductCode == expedition.ProductCode {
 		available = available && antarcticaCheckoutReady(app) && antarcticaPaymentProviderAllowed(app, order.Quote.Provider)
 	}
@@ -129,7 +130,11 @@ func serviceOrderPay(w http.ResponseWriter, r *http.Request, app *config.AppCont
 	}
 	var destination string
 	if order.Quote.Provider == "stripe" {
-		destination, err = expeditionStripeCheckout(r.Context(), app, id.PersonID, order)
+		if order.Quote.ProductCode == seasonpass.ProductCode {
+			destination, err = seasonPassStripeCheckout(r.Context(), app, id.PersonID, order)
+		} else {
+			destination, err = expeditionStripeCheckout(r.Context(), app, id.PersonID, order)
+		}
 	} else {
 		destination, err = getters.OpenNodeServiceCheckout(r.Context(), app, id.PersonID, order.ID)
 	}
@@ -152,6 +157,9 @@ func serviceOrderPresentation(order *getters.ServiceOrderView) serviceOrderPage 
 	page.NetPaid = fmt.Sprintf("$%d.%02d", net/100, net%100)
 	if order.Quote.ProductCode == "alerts.repository-slots" || order.Quote.ProductCode == "alerts.projects-50.annual" {
 		page.ReturnURL = "https://alerts.btcpp.dev/alerts"
+	}
+	if order.Quote.ProductCode == seasonpass.ProductCode {
+		page.ReturnURL = "/dashboard/passes"
 	}
 	switch {
 	case order.Status == "refunded" || order.Status == "partially_refunded":

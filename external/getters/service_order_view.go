@@ -7,6 +7,7 @@ import (
 
 	"btcpp-web/internal/config"
 	"btcpp-web/internal/expedition"
+	"btcpp-web/internal/seasonpass"
 )
 
 type ServiceOrderView struct {
@@ -52,6 +53,15 @@ func ServiceOrderForPerson(ctx context.Context, app *config.AppContext, personID
 		err = app.DB.QueryRow(ctx, `SELECT COALESCE((SELECT r.state FROM expedition_reservations r JOIN expedition_installments i ON i.reservation_id=r.id WHERE r.id::text=$1 AND r.buyer_id=$2 AND i.paid_order_id=$3),'pending')`, order.Quote.ResourceID, personID, order.ID).Scan(&order.ExpeditionState)
 		if err != nil {
 			return nil, err
+		}
+	}
+	if order.Quote.ProductCode == seasonpass.ProductCode && order.Status == "paid" {
+		var fulfilled bool
+		if err := app.DB.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM season_pass_purchases u JOIN season_passes p ON p.id=u.pass_id WHERE u.order_id=$1 AND `+validSeasonPassSQL+`)`, order.ID).Scan(&fulfilled); err != nil {
+			return nil, err
+		}
+		if fulfilled {
+			order.AccessState = "active"
 		}
 	}
 	return &order, nil

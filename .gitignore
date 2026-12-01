@@ -35,3 +35,7 @@ bitcoin++\ rebrand.zip
 /devpost-judge-mappings.private.json
 .claude/
 .codex
+
+# Local pricing source files
+/2027-season-pass.csv
+/2027-ticket-pricing.csv

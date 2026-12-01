@@ -473,3 +473,16 @@ func BaseURL() string {
 func PublicURL(key string) string {
 	return fmt.Sprintf("%s/%s", BaseURL(), key)
 }
+
+// PresignedReadURL gives an authenticated caller short-lived access to one
+// stored object, without routing large video files through the web server.
+func PresignedReadURL(ctx context.Context, key string, lifetime time.Duration) (string, error) {
+	if client == nil || key == "" || strings.Contains(key, "://") || lifetime <= 0 || lifetime > time.Hour {
+		return "", fmt.Errorf("recording access is unavailable")
+	}
+	signed, err := s3.NewPresignClient(client).PresignGetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)}, func(o *s3.PresignOptions) { o.Expires = lifetime })
+	if err != nil {
+		return "", err
+	}
+	return signed.URL, nil
+}

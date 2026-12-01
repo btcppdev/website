@@ -8,6 +8,7 @@ import (
 
 	"btcpp-web/internal/config"
 	"btcpp-web/internal/expedition"
+	"btcpp-web/internal/seasonpass"
 	"btcpp-web/internal/servicebilling"
 	"github.com/jackc/pgx/v5"
 )
@@ -79,7 +80,7 @@ func CreateTaxedServicePurchaseWithPolicy(app *config.AppContext, personID, key 
 func validateServiceTaxQuote(quote ServiceQuote, tax TaxQuoteInput) error {
 	if tax.Provider == expeditionTaxProvider {
 		expected := ExpeditionConferenceTaxQuote(quote.ExpiresAt)
-		if quote.ProductCode != expedition.ProductCode || quote.TaxCents != 0 || tax.SalesTaxAmountCents != 0 || tax.ProviderQuoteID != "" || tax.DestinationCountry != "" || tax.DestinationRegion != "" || tax.DestinationPostalCode != "" || tax.RawResponse != expected.RawResponse || tax.ExpiresAt == nil || !tax.ExpiresAt.Equal(quote.ExpiresAt) {
+		if (quote.ProductCode != expedition.ProductCode && quote.ProductCode != seasonpass.ProductCode) || quote.TaxCents != 0 || tax.SalesTaxAmountCents != 0 || tax.ProviderQuoteID != "" || tax.DestinationCountry != "" || tax.DestinationRegion != "" || tax.DestinationPostalCode != "" || tax.RawResponse != expected.RawResponse || tax.ExpiresAt == nil || !tax.ExpiresAt.Equal(quote.ExpiresAt) {
 			return ErrServiceQuote
 		}
 		return nil
@@ -91,7 +92,7 @@ func validateServiceTaxQuote(quote ServiceQuote, tax TaxQuoteInput) error {
 }
 
 func createServicePurchase(app *config.AppContext, personID, key string, quote ServiceQuote, tax *TaxQuoteInput, acceptedVersion string) (*ServicePurchase, error) {
-	if quote.ProductCode == expedition.ProductCode && (tax == nil || acceptedVersion == "") {
+	if (quote.ProductCode == expedition.ProductCode || quote.ProductCode == seasonpass.ProductCode) && (tax == nil || acceptedVersion == "") {
 		return nil, ErrServiceLegalReview
 	}
 	// Only this transaction may construct acceptance evidence.
@@ -186,6 +187,10 @@ func createServicePurchase(app *config.AppContext, personID, key string, quote S
 	}
 	method := "service"
 	switch quote.ProductCode {
+	case seasonpass.ProductCode:
+		if err = validateSeasonPassQuoteTx(ctx, tx, personID, key, quote); err != nil {
+			return nil, err
+		}
 	case expedition.ProductCode:
 		if err = validateExpeditionQuoteTx(ctx, tx, app, personID, key, quote); err != nil {
 			return nil, err
@@ -212,7 +217,7 @@ func createServicePurchase(app *config.AppContext, personID, key string, quote S
 	if err != nil {
 		return nil, err
 	}
-	if quote.ProductCode == expedition.ProductCode && quote.LegalAcceptance == nil {
+	if (quote.ProductCode == expedition.ProductCode || quote.ProductCode == seasonpass.ProductCode) && quote.LegalAcceptance == nil {
 		return nil, ErrServiceLegalReview
 	}
 	snapshot, err = json.Marshal(quote)

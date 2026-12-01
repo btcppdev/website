@@ -577,6 +577,11 @@ type SpeakerPage struct {
 }
 
 type DashboardPage struct {
+	SeasonPass    *getters.SeasonPass
+	SeasonCredits []getters.SeasonTicketCredit
+	AccountEmail  string
+	Event         *EventBlock
+	EventSection  string
 	TicketDetails map[string]*types.TicketAttendeeDetails
 	POSPurchases  []getters.POSPurchase
 	Name          string
@@ -1078,15 +1083,16 @@ type UserTicket struct {
 }
 
 type EditProposalPage struct {
-	Proposal   *types.Proposal
-	Conf       *types.Conf
-	HMAC       string
-	Email      string
-	Locked     bool
-	LockReason string
-	TalkTypes  []string
-	Durations  []int
-	Year       uint
+	FlashMessage string
+	Proposal     *types.Proposal
+	Conf         *types.Conf
+	HMAC         string
+	Email        string
+	Locked       bool
+	LockReason   string
+	TalkTypes    []string
+	Durations    []int
+	Year         uint
 }
 
 // TalkDetailsPage drives the read-only proposal summary view at

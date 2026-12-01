@@ -4,10 +4,12 @@ import (
 	"btcpp-web/external/getters"
 	"btcpp-web/internal/config"
 	"btcpp-web/internal/expedition"
+	"btcpp-web/internal/seasonpass"
 	"context"
 	"encoding/json"
 	"errors"
 	"github.com/jackc/pgx/v5"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -21,6 +23,11 @@ func StartServiceFulfillment(app *config.AppContext) {
 		ticker := time.NewTicker(5 * time.Second)
 		defer ticker.Stop()
 		for range ticker.C {
+			benefitCtx, benefitCancel := context.WithTimeout(context.Background(), 20*time.Second)
+			if err := processSeasonBenefitDelivery(benefitCtx, app, http.DefaultClient); err != nil {
+				app.Err.Printf("season benefit delivery requires retry: %v", err)
+			}
+			benefitCancel()
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			_, err := processServiceFulfillment(ctx, app, "", time.Now())
 			cancel()
@@ -60,6 +67,16 @@ func processServiceFulfillment(ctx context.Context, app *config.AppContext, atte
 			return finish("review", err)
 		}
 		return finish("retry", err)
+	}
+	if purchase.Quote.ProductCode == seasonpass.ProductCode {
+		err = getters.FulfillSeasonPassPurchase(app, purchase.OrderID)
+		if errors.Is(err, getters.ErrServiceFulfillment) || errors.Is(err, pgx.ErrNoRows) {
+			return finish("review", err)
+		}
+		if err != nil {
+			return finish("retry", err)
+		}
+		return finish("accepted", nil)
 	}
 	if purchase.Quote.ProductCode == expedition.ProductCode {
 		err = getters.FulfillExpeditionPurchase(app, purchase.OrderID)

@@ -110,6 +110,10 @@ func CalcDiscount(ctx *config.AppContext, confRef string, code string, tixPrice 
 		return tixPrice * count, nil, fmt.Errorf("Discount code \"%s\" not found", code)
 	}
 
+	if err := validateSeasonDiscount(ctx, discount.Ref, confRef, count); err != nil {
+		return tixPrice * count, nil, err
+	}
+
 	// Empty ConfRef = wildcard. Used by self-service affiliate
 	// codes (which mint without any Conference relation) so a
 	// single user code applies at every active event without an

@@ -47,7 +47,9 @@ func ServiceReceiptMail(order *getters.ServiceOrderView, recipient, baseURI stri
 		ID, Name, Total, Tax, Start, End, ReceiptURL, LogoURL string
 		Quantity                                              int64
 		Alerts                                                bool
-	}{order.PublicID, order.Quote.Name, money(order.TotalCents), money(order.TaxCents), format(order.Quote.PeriodStart), format(order.Quote.PeriodEnd), receiptURL, strings.TrimRight(base.String(), "/") + "/static/img/receipt-wordmark.png", order.Quote.Quantity, servicebilling.IsAlertsProduct(order.Quote.ProductCode)}
+		Season                                                bool
+		PassURL                                               string
+	}{order.PublicID, order.Quote.Name, money(order.TotalCents), money(order.TaxCents), format(order.Quote.PeriodStart), format(order.Quote.PeriodEnd), receiptURL, strings.TrimRight(base.String(), "/") + "/static/img/receipt-wordmark.png", order.Quote.Quantity, servicebilling.IsAlertsProduct(order.Quote.ProductCode), order.Quote.ProductCode == "seasonpass.2027", strings.TrimRight(base.String(), "/") + "/dashboard/passes"}
 	var html bytes.Buffer
 	if err = serviceReceiptTemplate.Execute(&html, data); err != nil {
 		return nil, err
@@ -62,6 +64,9 @@ func ServiceReceiptMail(order *getters.ServiceOrderView, recipient, baseURI stri
 	text += "\nView or print your receipt (sign in to your Bitcoin++ account): " + receiptURL + "\n"
 	if data.Alerts {
 		text += "\nManage your Alerts subscriptions: https://alerts.btcpp.dev/alerts\n"
+	}
+	if data.Season {
+		text += "\nBook your event tickets and manage your pass: " + data.PassURL + "\n"
 	}
 	text += "\nThis is a payment receipt, separate from release notifications and newsletters.\n"
 	return &Mail{JobKey: "service-receipt:" + order.PublicID, Email: recipient, Title: "Your bitcoin++ service receipt", SendAt: time.Now(), HTMLBody: html.Bytes(), TextBody: []byte(text)}, nil

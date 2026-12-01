@@ -1,0 +1,212 @@
+{{ define "dashboard_workspace_talks" }}
+{{ $eb := .Block }}{{ $conf := $eb.Conf }}
+      {{/* ---- Talks ---- */}}
+      {{ if $eb.SpeakerConf }}
+      <div id="talks-{{ $conf.Tag }}" class="dashboard-ledger-section dashboard-talks-ledger">
+        <div class="dashboard-ledger-section__head">
+          <div class="dw-heading"><h2>Your talks</h2><a href="/dashboard/profile?next=/dashboard/events/{{ $conf.Tag }}/talks">Edit speaker profile →</a>{{ if $conf.CanInvite }}<a href="/dashboard/{{ $conf.Tag }}/edit">Event speaker info →</a>{{ end }}</div>
+          {{ if $conf.TalksOpen }}
+          <a class="dashboard-ledger-inline-action" href="/talk/{{ $conf.Tag }}?from=dashboard">+ propose another</a>
+          {{ end }}
+        </div>
+        <div class="dashboard-talks-ledger__rows">
+          {{ range $eb.SpeakerConf.Proposals }}
+          <article class="dashboard-talk-row">
+            {{ if and .ConfTalk .ConfTalk.Clipart }}
+            <div class="shrink-0">
+              <picture>
+                <source srcset="{{ talkClipart .ConfTalk.ClipartAvif }}" type="image/avif" />
+                <img src="{{ talkClipart .ConfTalk.Clipart }}" alt=""
+                     class="size-16 rounded-md object-cover bg-gray-100 ring-1 ring-gray-200" />
+              </picture>
+            </div>
+            {{ end }}
+
+            <div class="min-w-0 flex-1 flex flex-col">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-gray-900 truncate">{{ .Title }}</p>
+                  <p class="mt-0.5 text-xs text-gray-500">
+                    {{ if .TalkType }}{{ .TalkType }}{{ end }}
+                    {{ if .DesiredDuration }} &middot; {{ .DesiredDuration }} min{{ end }}
+                  </p>
+                </div>
+                <div class="flex flex-col items-end gap-2 shrink-0">
+                  <div class="flex items-center gap-2">
+                    {{ if and .Recording .Recording.YTLink }}
+                    <a href="{{ recordingWatchPath .Recording.ID }}"
+                       title="Watch recording"
+                       class="dashboard-recording-link">
+                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                    </a>
+                    {{ end }}
+                    {{ if eq .Status "Applied" }}
+                    <span class="dashboard-status-chip is-applied">Applied</span>
+                    {{ else if eq .Status "InReview" }}
+                    <span class="dashboard-status-chip is-review">In review</span>
+                    {{ else if eq .Status "Waitlisted" }}
+                    <span class="dashboard-status-chip is-waitlisted">Waitlisted</span>
+                    {{ else if eq .Status "Invited" }}
+                    <span class="dashboard-status-chip is-invited">Invited</span>
+                    {{ else if eq .Status "Accepted" }}
+                    <span class="dashboard-status-chip is-accepted">Accepted</span>
+                    {{ else if eq .Status "TheyDecline" }}
+                    <span class="dashboard-status-chip is-muted">Declined</span>
+                    {{ else if or (eq .Status "WeDecline") (eq .Status "Rejected") }}
+                    <span class="dashboard-status-chip is-muted">Not selected</span>
+                    {{ else }}
+                    <span class="dashboard-status-chip">{{ .Status }}</span>
+                    {{ end }}
+                  </div>
+                  {{ if not (or (eq .Status "Accepted") (eq .Status "TheyDecline") (eq .Status "WeDecline") (eq .Status "Rejected")) }}
+                  <form method="POST" action="/dashboard/talks/{{ .ID }}/withdraw" class="inline">
+                    <button type="submit"
+                            class="dashboard-inline-action is-danger"
+                            onclick="return confirm('Withdraw this talk? {{ if eq .TalkType "panel" }}You''ll be removed from the panel; the talk continues with the other speakers.{{ else }}This will withdraw the whole talk.{{ end }}');">
+                      Withdraw Proposal
+                    </button>
+                  </form>
+                  {{ end }}
+                </div>
+              </div>
+
+              {{ if .Speakers }}
+              {{ $proposal := . }}
+              {{ $canEditSpeakers := and (and $conf $conf.CanInvite) (not (or (eq .Status "TheyDecline") (eq .Status "WeDecline") (eq .Status "Rejected"))) }}
+              {{ $multi := gt (len .Speakers) 1 }}
+              <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                {{ range .Speakers }}
+                {{ if .Speaker }}
+                <span class="dashboard-speaker-chip">
+                  <img src="{{ if .Speaker.Photo }}{{ speakerPhoto .Speaker.Photo }}{{ else }}/static/img/speaker-placeholder.png{{ end }}"
+                       alt="{{ .Speaker.Name }}"
+                       class="dashboard-speaker-chip__avatar" />
+                  <span>{{ .Speaker.Name }}</span>
+                  {{ if and $canEditSpeakers (and $multi (not (index $eb.SpeakerConfIDs .ID))) }}
+                  <form method="POST" action="/dashboard/talks/{{ $proposal.ID }}/speakers/{{ .ID }}/remove" class="inline-flex">
+                    <button type="submit"
+                            title="Remove {{ .Speaker.Name }} from this talk"
+                            onclick="return confirm('Remove {{ .Speaker.Name }} from this talk?');"
+                            class="dashboard-speaker-chip__remove">
+                      &times;
+                    </button>
+                  </form>
+                  {{ end }}
+                </span>
+                {{ end }}
+                {{ end }}
+              </div>
+              {{ end }}
+
+              <div class="mt-2 flex flex-wrap items-center gap-3">
+                {{ if or (eq .Status "TheyDecline") (eq .Status "WeDecline") (eq .Status "Rejected") }}
+                <a href="/dashboard/talks/{{ .ID }}/details"
+                   class="inline-flex items-center text-xs font-medium text-gray-600 hover:text-gray-900">
+                  Talk details &rarr;
+                </a>
+                {{ else }}
+                <a href="/dashboard/talks/{{ .ID }}/edit"
+                   class="inline-flex items-center text-xs font-medium text-gray-600 hover:text-gray-900">
+                  Edit talk / upload slides &rarr;
+                </a>
+                {{ end }}
+                {{/* Scheduled-status talks already had a cal invite
+                     emailed (Accepted → Scheduled flip on the
+                     proposals admin). Surface a backup "Add to
+                     calendar" download so speakers who missed or
+                     dismissed the invite email can pull a fresh
+                     copy from the dashboard. AnchorOrID falls back
+                     to the raw page ID when no clipart is set yet,
+                     so the link works the moment a talk goes
+                     Scheduled — admins don't need to upload art
+                     first. */}}
+                {{ if and (eq .Status "Scheduled") .ConfTalk }}
+                {{ template "cal_picker" (dict
+                  "Title"       .Title
+                  "StartISO"    (rfc3339 .ConfTalk.Sched.Start)
+                  "EndISO"      (rfc3339 .ConfTalk.Sched.End)
+                  "Description" .Description
+                  "Location"    (or (mapVenue .ConfTalk.Venue) $conf.Venue)
+                  "ICSURL"      (printf "/%s/talk/%s/calendar.ics" $conf.Tag .ConfTalk.AnchorOrID)
+                ) }}
+                {{ end }}
+                {{ if and (and $conf $conf.CanInvite) (not (or (eq .Status "TheyDecline") (eq .Status "WeDecline") (eq .Status "Rejected"))) }}
+                <a href="/dashboard/invite/{{ .ID }}"
+                   class="inline-flex items-center text-xs font-medium text-indigo-600 hover:text-indigo-700">
+                  Invite a co-speaker &rarr;
+                </a>
+                {{ end }}
+                {{ if eq .Status "Invited" }}
+                {{ if and (hasPrefix .Title "TBD (") .InviteToken }}
+                <a href="/invite-speaker/{{ .ID }}?t={{ .InviteToken | urlquery }}"
+                   class="dashboard-inline-action is-primary">Complete invitation</a>
+                {{ else }}
+                <form method="POST" action="/dashboard/talks/{{ .ID }}/accept" class="inline">
+                  <button type="submit"
+                          class="dashboard-inline-action is-primary"
+                          onclick="return confirm('Accept this invitation? Your talk will be added to the program and you''ll be on the public agenda.');">
+                    Accept invitation
+                  </button>
+                </form>
+                {{ end }}
+                <form method="POST" action="/dashboard/talks/{{ .ID }}/decline" class="inline">
+                  <button type="submit"
+                          class="dashboard-inline-action"
+                          onclick="return confirm('Decline this invitation? Your talk will not be added to the program and your co-speakers (if any) will be notified.');">
+                    Decline invite
+                  </button>
+                </form>
+                {{ end }}
+              </div>
+
+              {{ if .ConfTalk }}
+              <form class="dashboard-talk-resources" method="POST" enctype="multipart/form-data" action="/dashboard/talks/{{ .ID }}/resources">
+                <input type="hidden" name="ReturnTo" value="event"><input type="hidden" name="ReturnEvent" value="{{ $conf.Tag }}"><div class="dashboard-talk-resources__head">
+                  <span>Talk resources</span>
+                  <small>Add public links for the agenda and speaker archive.</small>
+                </div>
+                <label>
+                  <span>GitHub repo</span>
+                  <input type="url" name="GithubRepoURL" value="{{ .ConfTalk.GithubRepoURL }}" placeholder="https://github.com/org/repo">
+                </label>
+                <label>
+                  <span>Slides link</span>
+                  {{ if .ConfTalk.SlidesURL }}
+                  <a href="{{ .ConfTalk.SlidesURL | safeURL }}" target="_blank" rel="noopener noreferrer">View current slides</a>
+                  {{ else }}
+                  <input type="url" name="SlidesURL" value="{{ .ConfTalk.SlidesURL }}" placeholder="https://example.com/slides.pdf">
+                  {{ end }}
+                </label>
+                {{ if .ConfTalk.SlidesURL }}
+                <label class="dashboard-talk-resources__remove">
+                  <span>Remove slides</span>
+                  <input type="checkbox" name="RemoveSlides" value="1">
+                </label>
+                {{ else }}
+                <label>
+                  <span>Upload slides</span>
+                  <input type="file" name="SlidesFile" accept=".pdf,.ppt,.pptx,.key,.odp">
+                </label>
+                {{ end }}
+                <div class="dashboard-talk-resources__actions">
+                  {{ if .ConfTalk.GithubRepoURL }}<a href="{{ .ConfTalk.GithubRepoURL | safeURL }}" target="_blank" rel="noopener noreferrer">View repo</a>{{ end }}
+                  <button type="submit" class="dashboard-inline-action is-primary">Save resources</button>
+                </div>
+              </form>
+              {{ end }}
+            </div>
+          </article>
+          {{ end }}
+        </div>
+      </div>
+      {{ else if $conf.TalksOpen }}
+      <div id="talks-{{ $conf.Tag }}" class="dashboard-ledger-section">
+        <a href="/talk/{{ $conf.Tag }}?from=dashboard"
+           class="inline-flex items-center text-sm font-medium text-indigo-600 hover:text-indigo-700">
+          + Propose a talk for {{ $conf.Desc }}
+        </a>
+      </div>
+      {{ end }}
+
+
+{{ end }}

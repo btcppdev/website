@@ -1,0 +1,155 @@
+{{ define "dashboard_workspace_volunteering" }}
+{{ $eb := .Block }}{{ $conf := $eb.Conf }}
+      {{/* ---- Volunteer ---- */}}
+      {{ if $eb.VolApp }}
+      {{ $vol := $eb.VolApp }}
+      <div id="volunteer-{{ $conf.Tag }}" class="dashboard-ledger-section dashboard-volunteer-ledger">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-500">Volunteer</h3>
+          {{ if eq $vol.Status "Waitlist" }}
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Waitlist</span>
+          {{ else if eq $vol.Status "Accepted" }}
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Accepted</span>
+          {{ else if eq $vol.Status "PendingShifts" }}
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Select shifts</span>
+          {{ else if eq $vol.Status "Scheduled" }}
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Scheduled</span>
+          {{ else if eq $vol.Status "Declined" }}
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Declined</span>
+          {{ else }}
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">{{ $vol.Status }}</span>
+          {{ end }}
+        </div>
+
+        {{ if and (eq $vol.Status "Scheduled") $eb.VolInfo }}
+        {{ $vinfo := $eb.VolInfo }}
+        <div class="rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-4 mb-3">
+          <div class="flex items-start justify-between">
+            <div>
+              <h4 class="text-sm font-semibold text-indigo-900">Volunteer Orientation</h4>
+              {{ if $vinfo.OrientTimes }}
+              <p class="mt-1 text-sm text-indigo-800">{{ $vinfo.OrientTimes.FmtRange }}</p>
+              {{ else }}
+              <p class="mt-1 text-sm text-indigo-700">Time TBD - check back soon!</p>
+              {{ end }}
+              {{ if $vinfo.Notes }}
+              <p class="mt-1 text-xs text-indigo-700">{{ $vinfo.Notes }}</p>
+              {{ end }}
+            </div>
+            {{ if $vinfo.OrientLink }}
+            <a href="{{ $vinfo.OrientLink }}" target="_blank" rel="noopener noreferrer"
+               class="ml-4 shrink-0 inline-flex items-center px-3 py-2 border border-transparent text-xs font-medium rounded-md shadow-sm text-white bg-green-600 hover:bg-green-700">
+              Join Orientation
+            </a>
+            {{ end }}
+          </div>
+        </div>
+        {{ end }}
+
+        {{ if and $vol.WorkShifts (ne $vol.Status "Declined") }}
+        <div class="overflow-hidden rounded-lg border border-gray-200 mb-3">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Day</th>
+                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Shift</th>
+                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"><span class="sr-only">Calendar</span></th>
+              </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+              {{ range $vol.WorkShifts }}
+              <tr>
+                <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-900">{{ .DayOfDesc }}</td>
+                <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">{{ .TimeDesc }}</td>
+                <td class="px-4 py-2 text-sm text-gray-900">
+                  {{ .Name }}
+                  {{ if .Type }}
+                  <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">{{ .Type.Title }}</span>
+                  {{ end }}
+                </td>
+                <td class="px-4 py-2 whitespace-nowrap text-right">
+                  {{ if and .ShiftTime .ShiftTime.End (isFuture .ShiftTime.Start) }}
+                  {{ template "cal_picker" (dict
+                    "Title"       (printf "vol shift @ btc++: %s" .Name)
+                    "StartISO"    (rfc3339 .ShiftTime.Start)
+                    "EndISO"      (rfc3339 .ShiftTime.End)
+                    "Description" .TypeLongDesc
+                    "Location"    $conf.Venue
+                    "ICSURL"      (printf "/dashboard/vol/%s/calendar.ics" .Ref)
+                    "Compact"     true
+                  ) }}
+                  {{ end }}
+                </td>
+              </tr>
+              {{ end }}
+            </tbody>
+          </table>
+        </div>
+        {{ end }}
+
+        <div class="dashboard-volunteer-actions">
+          {{ if eq $vol.Status "PendingShifts" }}
+          <a href="/vols/shift/{{ $conf.Tag }}"
+             class="dashboard-volunteer-button is-primary">Select your shifts</a>
+          {{ else if eq $vol.Status "Scheduled" }}
+          <a href="/vols/shift/{{ $conf.Tag }}"
+             class="dashboard-volunteer-button is-secondary">View/edit shifts</a>
+          <a href="/ticket/{{ $vol.TicketRef }}/pdf?type=volunteer&conf={{ $conf.Ref }}"
+             class="dashboard-volunteer-button is-secondary">Download volunteer ticket</a>
+          {{ if $vol.WorkShifts }}
+          <form method="POST" action="/dashboard/vol/{{ $conf.Tag }}/shifts/resend-invites" class="inline">
+            <button type="submit"
+                    class="dashboard-volunteer-button is-secondary"
+                    onclick="return confirm('Re-send the calendar invite emails for all your shifts at {{ $conf.Desc }}?');">
+              Resend calendar invites
+            </button>
+          </form>
+          {{ end }}
+          {{ else if eq $vol.Status "Applied" }}
+          <p class="text-sm text-gray-600">Your application has been received! Shift selection will open soon.</p>
+          {{ else if eq $vol.Status "Waitlist" }}
+          <p class="text-sm text-gray-600">We're currently out of available shifts. We'll email you if a spot opens up.</p>
+          {{ else if eq $vol.Status "Declined" }}
+          <p class="text-sm text-gray-600">You've let us know you can't attend. Thanks for letting us know!</p>
+          {{ else }}
+          <a href="/vols/shift/{{ $conf.Tag }}"
+             class="dashboard-volunteer-button is-primary">Sign up for shifts</a>
+          {{ end }}
+
+          {{ if ne $vol.Status "Declined" }}
+          <form method="POST" action="/vols/shift/{{ $conf.Tag }}/decline" class="inline">
+            <button type="submit"
+                    class="dashboard-volunteer-button is-danger"
+                    onclick="return confirm('Let us know you can no longer attend? This will release any shifts you signed up for.')">Can't attend</button>
+          </form>
+          {{ end }}
+        </div>
+        {{ if and (eq $vol.Status "Scheduled") $conf.WithinTwoWeeks }}
+        <p class="mt-2 text-xs text-gray-500">You're scheduled and we're within two weeks of the conference. If you can no longer attend, please reach out: <a href="mailto:volunteer@btcpp.dev" class="text-indigo-600 hover:text-indigo-500">volunteer@btcpp.dev</a>.</p>
+        {{ end }}
+      </div>
+      {{ end }}
+
+      {{/* ---- Volunteer signup CTA: shown when the user has no
+           VolApp for this conf yet and the conf is still upcoming.
+           Pre-fills Name / Phone / Email / Signal / Twitter / Nostr
+           from the user's Speakers row via the hr+em query params
+           the dashboard already mints for other magic-link CTAs.
+      */}}
+      {{ if and (not $eb.VolApp) $conf.VolunteerOpen }}
+      <div id="volunteer-{{ $conf.Tag }}" class="dashboard-ledger-section dashboard-volunteer-ledger">
+        <div class="dashboard-volunteer-open">
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-500">Volunteer</h3>
+            <p>Shifts are open for this edition.</p>
+          </div>
+          <a href="/volunteer/{{ $conf.Tag }}"
+             class="dashboard-volunteer-button is-primary">
+            Sign up for shifts
+          </a>
+        </div>
+      </div>
+      {{ end }}
+
+{{ end }}
