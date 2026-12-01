@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <title>Security: shield and key</title>
+  <g stroke="#c8b3f5" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M60 9C48 18 33 22 19 24v28c0 26 16 44 41 59 25-15 41-33 41-59V24C87 22 72 18 60 9Z"/>
+    <path d="M60 18c-10 7-22 11-33 13v21c0 21 12 36 33 50 21-14 33-29 33-50V31c-11-2-23-6-33-13Z" opacity=".5"/>
+    <path d="M60 9v9M19 24l8 7m66 0 8-7M60 102v9" opacity=".5"/>
+  </g>
+  <g transform="rotate(42 60 59)" stroke="#242124" stroke-width="1.2" stroke-linejoin="round">
+    <path d="M60 29a16 16 0 0 0-5 31v27l5 5 7-7v-6h7v-7h-7V60a16 16 0 0 0-7-31Z" fill="#f7b500"/>
+    <circle cx="60" cy="43" r="6" fill="#29232e"/>
+    <path d="M59 63v21" stroke="#fffaf0" opacity=".7"/>
+  </g>
+  <g fill="#c8b3f5">
+    <circle cx="19" cy="24" r="2.4"/>
+    <circle cx="101" cy="24" r="2.4"/>
+    <circle cx="60" cy="111" r="2.4"/>
+  </g>
+</svg>

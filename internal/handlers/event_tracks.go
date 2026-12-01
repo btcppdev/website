@@ -15,6 +15,7 @@ import (
 
 func registerEventTracks(r *mux.Router, app *config.AppContext) {
 	r.HandleFunc("/{conf}/admin/tracks", func(w http.ResponseWriter, r *http.Request) { eventTracksAdmin(w, r, app) }).Methods("GET", "POST")
+	r.HandleFunc("/{conf}/admin/tracks/artwork", func(w http.ResponseWriter, r *http.Request) { eventTrackArtworkUpload(w, r, app, uploadTrackArtwork) }).Methods("POST")
 	r.HandleFunc("/{conf}/tracks", func(w http.ResponseWriter, r *http.Request) { eventTracksPublic(w, r, app) }).Methods("GET")
 	r.HandleFunc("/{conf}/tracks/{track}", func(w http.ResponseWriter, r *http.Request) { eventTracksPublic(w, r, app) }).Methods("GET")
 }
@@ -149,7 +150,15 @@ func eventTracksAdmin(w http.ResponseWriter, r *http.Request, app *config.AppCon
 		}
 		sponsorOptions = append(sponsorOptions, map[string]any{"id": s.Ref, "name": s.Org.Name, "status": s.Status, "events": events})
 	}
-	wizardJSON(w, 200, map[string]any{"tracks": tracks, "catalog": catalog, "team": team, "sponsors": sponsorOptions, "sessions": sessions, "challenges": challenges, "can_edit": edit})
+	artwork := map[string]*types.TrackArtwork{}
+	defaults := map[string]*types.TrackArtwork{}
+	for _, t := range tracks {
+		artwork[t.ID] = t.Artwork()
+	}
+	for _, t := range catalog {
+		defaults[t.ID] = (&types.EventTrack{Slug: t.Slug}).DefaultArtwork()
+	}
+	wizardJSON(w, 200, map[string]any{"artwork": artwork, "default_artwork": defaults, "tracks": tracks, "catalog": catalog, "team": team, "sponsors": sponsorOptions, "sessions": sessions, "challenges": challenges, "can_edit": edit})
 }
 func publicEventTracks(app *config.AppContext, conf *types.Conf) []*types.EventTrack {
 	if conf == nil || app == nil || app.DB == nil {

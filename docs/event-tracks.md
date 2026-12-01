@@ -88,3 +88,16 @@ retain the deck colors and contain only the illustrations, with no slide text
 or prices. `EventTrack.Artwork` maps the reusable slug to its SVG and palette.
 Event cards and track landing pages share these assets; custom tracks without
 matching artwork retain their color and text layout.
+
+
+Event administrators can upload a per-event illustration in **Tracks → Artwork**
+(SVG, PNG, or JPEG, up to 10 MB), choose **Use Security illustration**, or restore
+**Use default artwork**. Uploads are staged in Spaces and previewed immediately;
+**Save track** applies artwork and other edits together. The same image appears
+on conference track cards, the track directory, and the track landing page.
+Renaming a track does not change its illustration automatically. Overrides affect
+only that event, leaving the shared catalog and other events unchanged. SVGs must
+be self-contained plain vectors, without scripts, embedded images, or CSS styles.
+Migration 189 adds `event_tracks.artwork_url`. Omitting this field in older API
+clients preserves an override; saving an empty string restores the shared default.
+The Security illustration is an original companion SVG using the deck palette.

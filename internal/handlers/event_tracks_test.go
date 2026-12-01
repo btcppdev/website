@@ -46,6 +46,11 @@ func TestEventTrackPublicRendering(t *testing.T) {
 	if !strings.Contains(body, "Looking for a sponsor") || !strings.Contains(body, "/sponsor?event=event&amp;track=payments") {
 		t.Fatal(body)
 	}
+	track.ArtworkURL = "/static/img/tracks/security.svg"
+	body = render("event_track_overview", []*types.EventTrack{track})
+	if !strings.Contains(body, `src="/static/img/tracks/security.svg"`) || strings.Contains(body, `src="/static/img/tracks/payments.svg"`) {
+		t.Fatal("track cards ignored artwork override")
+	}
 	track.Status = "draft"
 	if strings.TrimSpace(render("event_track_badge", track)) != "" {
 		t.Fatal("draft badge visible")
@@ -59,6 +64,9 @@ func TestEventTrackPublicRendering(t *testing.T) {
 	track.SponsorConfirmed = true
 	track.Sponsor = &types.Org{Name: "Example sponsor", LogoLight: "https://example.test/logo.svg"}
 	body = render("event_tracks.tmpl", EventTrackPage{Conf: &types.Conf{Tag: "event", Desc: "Test event"}, Track: track, Tracks: []*types.EventTrack{track}})
+	if !strings.Contains(body, `src="/static/img/tracks/security.svg"`) {
+		t.Fatal("track landing page ignored artwork override")
+	}
 	if !strings.Contains(body, `alt="Example sponsor"`) || strings.Contains(body, "Looking for a sponsor") || !strings.Contains(body, "Sessions will be announced here") {
 		t.Fatal("wrong sponsor page")
 	}

@@ -38,6 +38,7 @@
   display: block;
   width: 144px;
   height: 144px;
+  object-fit: contain;
 }
 .event-track-card__body {
   padding: 24px;
@@ -209,7 +210,9 @@
 .event-track-hero__banner img {
   display: block;
   width: 100%;
+  aspect-ratio: 1;
   height: auto;
+  object-fit: contain;
 }
 .event-track-section {
   margin: 44px 0;
@@ -501,3 +504,12 @@
 .hack-award-card[hidden] {
   display: none !important;
 }
+
+.ew-track-artwork { display: grid; grid-template-columns: 192px minmax(0, 1fr); gap: 24px; align-items: center; }
+.ew-track-artwork__preview { display: grid; place-items: center; min-height: 192px; padding: 24px; background: #29232e; color: #c8b3f5; text-align: center; }
+.ew-track-artwork__preview img { display: block; width: 144px; height: 144px; object-fit: contain; }
+.ew-track-artwork__preview img[hidden], .ew-track-artwork__preview span[hidden] { display: none; }
+.ew-track-artwork__controls { min-width: 0; }
+.ew-track-artwork__controls input[type=file] { max-width: 100%; }
+.ew-track-artwork__actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+@media (max-width: 600px) { .ew-track-artwork { grid-template-columns: 1fr; } }

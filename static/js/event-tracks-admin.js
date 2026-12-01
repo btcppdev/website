@@ -140,6 +140,7 @@ window.mountEventTracks = async function ({ main, tag, csrf, readonly }) {
           sort_order: data.tracks.length,
           revision: 0,
           members: [],
+          artwork_url: "",
         };
     const editor = section(host, current ? current.name : "Add a track"),
       form = el("form");
@@ -175,7 +176,103 @@ window.mountEventTracks = async function ({ main, tag, csrf, readonly }) {
           color.value = t.color;
         }
         dirty = true;
+        refreshArtwork();
       };
+    const artworkSection = section(form, "Artwork"),
+      artworkLayout = el("div", undefined, "ew-track-artwork"),
+      artworkPreview = el("div", undefined, "ew-track-artwork__preview"),
+      artworkImage = el("img"),
+      artworkEmpty = el("span", "No illustration"),
+      artworkControls = el("div", undefined, "ew-track-artwork__controls"),
+      artworkNote = el("p", "", "ew-note"),
+      artworkActions = el("div", undefined, "ew-track-artwork__actions");
+    let artworkURL = value.artwork_url || "", uploading = false;
+    artworkNote.setAttribute("role", "status");
+    artworkImage.width = artworkImage.height = 144;
+    artworkPreview.append(artworkImage, artworkEmpty);
+    artworkLayout.append(artworkPreview, artworkControls);
+    artworkSection.append(artworkLayout);
+    const artworkFile = input(artworkControls, "Upload illustration", "", "file");
+    artworkFile.accept = ".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg";
+    artworkControls.append(el("p", "SVG, PNG or JPEG · up to 10 MB", "ew-note"));
+    artworkControls.append(artworkActions, artworkNote);
+    function refreshArtwork() {
+      const defaults = data.default_artwork?.[catalog ? catalog.value : value.track_id];
+      const art = (artworkURL !== "/static/img/tracks/security.svg" && defaults) || {background: "#29232e", ink: "#c8b3f5"};
+      const url = artworkURL || defaults?.url;
+      artworkPreview.style.background = art.background;
+      artworkPreview.style.color = art.ink;
+      artworkImage.hidden = !url;
+      artworkEmpty.hidden = !!url;
+      if (url) artworkImage.src = url;
+      else artworkImage.removeAttribute("src");
+      artworkImage.alt = `${name.value || "Track"} illustration preview`;
+      artworkNote.textContent = artworkURL
+        ? "Artwork for this event only. Save track to apply changes."
+        : "Using the shared track artwork.";
+    }
+    artworkImage.onerror = () => {
+      artworkNote.textContent = "This image could not be displayed. Try uploading it again.";
+      artworkNote.className = "ew-error";
+    };
+    const securityArt = action("Use Security illustration", () => {
+      artworkURL = "/static/img/tracks/security.svg";
+      artworkFile.value = "";
+      artworkNote.className = "ew-note";
+      dirty = true;
+      refreshArtwork();
+    });
+    const defaultArt = action("Use default artwork", () => {
+      artworkURL = "";
+      artworkFile.value = "";
+      artworkNote.className = "ew-note";
+      dirty = true;
+      refreshArtwork();
+    });
+    artworkActions.append(securityArt, defaultArt);
+    name.addEventListener("input", () => { artworkImage.alt = `${name.value || "Track"} illustration preview`; });
+    artworkFile.onchange = async () => {
+      const file = artworkFile.files?.[0];
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        artworkNote.textContent = "Choose an image at most 10 MB.";
+        artworkNote.className = "ew-error";
+        artworkFile.value = "";
+        return;
+      }
+      uploading = true;
+      dirty = true;
+      artworkFile.disabled = securityArt.disabled = defaultArt.disabled = true;
+      const submit = form.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      artworkNote.textContent = "Uploading illustration…";
+      artworkNote.className = "ew-note";
+      try {
+        const body = new FormData();
+        body.append("file", file);
+        const response = await fetch(`${endpoint}/artwork`, {
+          method: "POST", headers: {"X-CSRF-Token": csrf}, body,
+        });
+        if (!response.headers.get("content-type")?.includes("application/json"))
+          throw Error("Unable to upload. Sign in again if your session expired.");
+        const result = await response.json();
+        if (!response.ok || !result.url) throw Error(result.error || "Unable to upload artwork.");
+        // A response for a discarded form must never change another track.
+        if (!form.isConnected) return;
+        artworkURL = result.url;
+        refreshArtwork();
+      } catch (error) {
+        if (!form.isConnected) return;
+        artworkNote.textContent = error.message;
+        artworkNote.className = "ew-error";
+      } finally {
+        uploading = false;
+        artworkFile.value = "";
+        artworkFile.disabled = securityArt.disabled = defaultArt.disabled = readonly;
+        if (submit) submit.disabled = readonly;
+      }
+    };
+    refreshArtwork();
     const partners = section(form, "Track sponsor");
     const sponsor = input(
       partners,
@@ -247,12 +344,16 @@ window.mountEventTracks = async function ({ main, tag, csrf, readonly }) {
         form.append(action("Cancel", () => choose(data.tracks[0]?.id ?? null)));
       form.onsubmit = async (e) => {
         e.preventDefault();
+        if (uploading) return;
+        report("Saving track…");
+        form.inert = true;
         save.disabled = true;
         try {
           await send({
             action: "save",
             track: {
               ...value,
+              artwork_url: artworkURL,
               track_id: catalog ? catalog.value : value.track_id,
               name: name.value,
               description: description.value,
@@ -275,6 +376,7 @@ window.mountEventTracks = async function ({ main, tag, csrf, readonly }) {
         } catch (e) {
           report(e.message, true);
         } finally {
+          form.inert = false;
           save.disabled = false;
         }
       };

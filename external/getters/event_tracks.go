@@ -4,6 +4,7 @@ import (
 	"btcpp-web/internal/config"
 	"btcpp-web/internal/types"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -46,7 +47,7 @@ func queryEventTracks(app *config.AppContext, confID string, ids []string) ([]*t
 	if app == nil || app.DB == nil {
 		return nil, fmt.Errorf("database is not configured")
 	}
-	rows, err := app.DB.Query(app.DatabaseContext(), `SELECT e.id::text,e.conference_id::text,c.tag,c.description,e.track_id::text,t.slug,e.name,e.description,e.color,e.sort_order,e.status,coalesce(e.sponsorship_id::text,''),e.sponsor_availability,e.revision,
+	rows, err := app.DB.Query(app.DatabaseContext(), `SELECT e.id::text,e.conference_id::text,c.tag,c.description,e.track_id::text,t.slug,e.name,e.description,e.color,e.sort_order,e.status,coalesce(e.sponsorship_id::text,''),e.sponsor_availability,e.revision,e.artwork_url,
  coalesce(o.id::text,''),coalesce(o.name,''),coalesce(o.logo_light_url,''),coalesce(o.logo_dark_url,''),coalesce(o.website_url,''),
  coalesce(s.archived_at IS NULL AND lower(s.status) IN ('paid','committed') AND o.id IS NOT NULL,false)
  FROM event_tracks e JOIN tracks t ON t.id=e.track_id JOIN conferences c ON c.id=e.conference_id
@@ -62,7 +63,7 @@ func queryEventTracks(app *config.AppContext, confID string, ids []string) ([]*t
 	for rows.Next() {
 		t := &types.EventTrack{Members: []types.TrackMember{}}
 		o := &types.Org{}
-		if err = rows.Scan(&t.ID, &t.ConferenceID, &t.ConferenceTag, &t.ConferenceName, &t.TrackID, &t.Slug, &t.Name, &t.Description, &t.Color, &t.SortOrder, &t.Status, &t.SponsorshipID, &t.SponsorAvailability, &t.Revision, &o.Ref, &o.Name, &o.LogoLight, &o.LogoDark, &o.Website, &t.SponsorConfirmed); err != nil {
+		if err = rows.Scan(&t.ID, &t.ConferenceID, &t.ConferenceTag, &t.ConferenceName, &t.TrackID, &t.Slug, &t.Name, &t.Description, &t.Color, &t.SortOrder, &t.Status, &t.SponsorshipID, &t.SponsorAvailability, &t.Revision, &t.ArtworkURL, &o.Ref, &o.Name, &o.LogoLight, &o.LogoDark, &o.Website, &t.SponsorConfirmed); err != nil {
 			return nil, err
 		}
 		if t.SponsorConfirmed {
@@ -102,6 +103,7 @@ type EventTrackInput struct {
 	Slug                string              `json:"slug"`
 	Description         string              `json:"description"`
 	Color               string              `json:"color"`
+	ArtworkURL          *string             `json:"artwork_url"`
 	Status              string              `json:"status"`
 	SponsorAvailability string              `json:"sponsor_availability"`
 	SponsorshipID       string              `json:"sponsorship_id"`
@@ -115,6 +117,19 @@ var trackSlugSeparator = regexp.MustCompile(`[^a-z0-9]+`)
 var trackColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func NormalizeEventTrackInput(in EventTrackInput) (EventTrackInput, error) {
+	// A missing field preserves existing artwork for older clients; an empty
+	// string explicitly restores the shared illustration.
+	if in.ArtworkURL != nil {
+		artwork := strings.TrimSpace(*in.ArtworkURL)
+		if artwork != "" {
+			u, err := url.Parse(artwork)
+			bundled := artwork == "/static/img/tracks/security.svg"
+			if len(artwork) > 2048 || err != nil || (!bundled && (u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "")) {
+				return in, fmt.Errorf("choose an uploaded image or a built-in illustration")
+			}
+		}
+		in.ArtworkURL = &artwork
+	}
 	in.Name = strings.TrimSpace(in.Name)
 	in.Description = strings.TrimSpace(in.Description)
 	in.Slug = strings.ToLower(strings.TrimSpace(in.Slug))
@@ -191,12 +206,12 @@ func SaveEventTrack(app *config.AppContext, confID string, in EventTrackInput) (
 				return "", fmt.Errorf("track name or URL is already in use")
 			}
 		}
-		err = tx.QueryRow(c, `INSERT INTO event_tracks(conference_id,track_id,name,description,color,sort_order,status,sponsorship_id,sponsor_availability) VALUES($1,$2,$3,$4,$5,$6,$7,NULLIF($8,'')::uuid,$9) RETURNING id::text`, confID, in.TrackID, in.Name, in.Description, in.Color, in.SortOrder, in.Status, in.SponsorshipID, in.SponsorAvailability).Scan(&in.ID)
+		err = tx.QueryRow(c, `INSERT INTO event_tracks(conference_id,track_id,name,description,color,sort_order,status,sponsorship_id,sponsor_availability,artwork_url) VALUES($1,$2,$3,$4,$5,$6,$7,NULLIF($8,'')::uuid,$9,COALESCE($10,'')) RETURNING id::text`, confID, in.TrackID, in.Name, in.Description, in.Color, in.SortOrder, in.Status, in.SponsorshipID, in.SponsorAvailability, in.ArtworkURL).Scan(&in.ID)
 		if err != nil {
 			return "", fmt.Errorf("this track is already enabled or is no longer available: %w", err)
 		}
 	} else {
-		result, e := tx.Exec(c, `UPDATE event_tracks SET name=$3,description=$4,color=$5,sort_order=$6,status=$7,sponsorship_id=NULLIF($8,'')::uuid,sponsor_availability=$9,revision=revision+1 WHERE id=$1 AND conference_id=$2 AND revision=$10`, in.ID, confID, in.Name, in.Description, in.Color, in.SortOrder, in.Status, in.SponsorshipID, in.SponsorAvailability, in.Revision)
+		result, e := tx.Exec(c, `UPDATE event_tracks SET name=$3,description=$4,color=$5,sort_order=$6,status=$7,sponsorship_id=NULLIF($8,'')::uuid,sponsor_availability=$9,artwork_url=COALESCE($11,artwork_url),revision=revision+1 WHERE id=$1 AND conference_id=$2 AND revision=$10`, in.ID, confID, in.Name, in.Description, in.Color, in.SortOrder, in.Status, in.SponsorshipID, in.SponsorAvailability, in.Revision, in.ArtworkURL)
 		if e != nil {
 			return "", e
 		}

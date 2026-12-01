@@ -19,6 +19,7 @@ type EventTrack struct {
 	Name                string        `json:"name"`
 	Description         string        `json:"description"`
 	Color               string        `json:"color"`
+	ArtworkURL          string        `json:"artwork_url"`
 	SortOrder           int           `json:"sort_order"`
 	Status              string        `json:"status"`
 	SponsorshipID       string        `json:"sponsorship_id"`
@@ -36,18 +37,34 @@ type TrackMember struct {
 // TrackArtwork preserves the illustrations and palette from the 2027 sponsor
 // deck. Match the reusable track slug, so event-specific names can change.
 type TrackArtwork struct {
-	URL        string
-	Background string
-	Ink        string
+	URL        string `json:"url"`
+	Background string `json:"background"`
+	Ink        string `json:"ink"`
 }
 
+// Artwork applies only this event's override, keeping other events unchanged.
 func (t *EventTrack) Artwork() *TrackArtwork {
+	if t == nil {
+		return nil
+	}
+	art := t.DefaultArtwork()
+	if t.ArtworkURL == "" {
+		return art
+	}
+	if art == nil || t.ArtworkURL == "/static/img/tracks/security.svg" {
+		art = &TrackArtwork{Background: "#29232e", Ink: "#c8b3f5"}
+	}
+	art.URL = t.ArtworkURL
+	return art
+}
+
+func (t *EventTrack) DefaultArtwork() *TrackArtwork {
 	if t == nil {
 		return nil
 	}
 	var background, ink string
 	switch t.Slug {
-	case "quantum":
+	case "quantum", "security":
 		background, ink = "#29232e", "#c8b3f5"
 	case "open-intelligence":
 		background, ink = "#f5c400", "#242124"

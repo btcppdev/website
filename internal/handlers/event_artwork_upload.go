@@ -16,7 +16,7 @@ type eventArtworkUpload struct {
 }
 
 func validateEventArtwork(field, filename string, raw []byte) (string, string, error) {
-	logo := field == "black" || field == "white"
+	logo := field == "black" || field == "white" || field == "track"
 	mime := detectedImageContentType(raw, filename, logo)
 	if logo && mime == "image/svg+xml" {
 		return mime, "svg", nil
@@ -24,7 +24,7 @@ func validateEventArtwork(field, filename string, raw []byte) (string, string, e
 	ext := map[string]string{"image/png": "png", "image/jpeg": "jpg"}[mime]
 	if ext == "" {
 		if logo {
-			return "", "", fmt.Errorf("use a PNG, JPEG, or SVG logo")
+			return "", "", fmt.Errorf("use a PNG, JPEG, or SVG image")
 		}
 		return "", "", fmt.Errorf("use a PNG or JPEG image")
 	}
