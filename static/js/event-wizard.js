@@ -32,7 +32,12 @@
       "Make room to build.",
       "Add an optional hackathon, then set its schedule, prizes, and judging.",
     ],
-    ["tracks","Tracks","Follow the ideas.","Connect sessions, challenges, committee members, and sponsors."],
+    [
+      "tracks",
+      "Tracks (optional)",
+      "Follow the ideas.",
+      "Optionally group sessions, challenges, committee members, and sponsors into tracks.",
+    ],
     [
       "team",
       "People & committee",

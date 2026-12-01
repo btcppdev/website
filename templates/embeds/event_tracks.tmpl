@@ -14,8 +14,10 @@
   <div class="event-track-card__body"><h3><a href="{{ .URL }}">{{ .Name }} <span aria-hidden="true">↗</span></a></h3>{{ if .Description }}<p>{{ .Description }}</p>{{ end }}</div>{{ template "event_track_sponsor" . }}</article>{{ end }}</div>
 </section>{{ end }}{{ end }}
 {{ define "event_track_select" }}
+{{ if or .Tracks .Selected }}
 {{ $found := false }}{{ range .Tracks }}{{ if eq .ID $.Selected }}{{ $found = true }}{{ end }}{{ end }}
 <label class="event-track-select"><span>Track</span><select name="EventTrackID"><option value="">No track</option>{{ if and .Selected (not $found) }}<option value="{{ .Selected }}" selected>Assigned by event team</option>{{ end }}{{ range .Tracks }}{{ if or (ne .Status "archived") (eq .ID $.Selected) }}<option value="{{ .ID }}" {{ if eq .ID $.Selected }}selected{{ end }}>{{ .Name }}{{ if eq .Status "draft" }} (draft){{ end }}{{ if eq .Status "archived" }} (archived){{ end }}</option>{{ end }}{{ end }}</select></label>
+{{ end }}
 {{ end }}
 {{ define "event_track_inline_editor" }}
 {{ if .Tracks }}<form class="event-track-inline-editor" data-track-editor data-endpoint="/{{ .Conf.Tag }}/admin/tracks" data-proposal="{{ .Proposal.ID }}" data-csrf="{{ .CSRF }}">{{ template "event_track_select" (dict "Tracks" .Tracks "Selected" .Proposal.EventTrackID) }}<button type="submit">Save track</button><span role="status"></span></form>{{ end }}

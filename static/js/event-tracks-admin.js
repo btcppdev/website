@@ -8,7 +8,7 @@ window.mountEventTracks = async function ({ main, tag, csrf, readonly }) {
   host.append(message);
   const endpoint = `/${encodeURIComponent(tag)}/admin/tracks`;
   let data,
-    selected = "",
+    selected = null,
     dirty = false;
   const el = (tag, text, cls) => {
     const n = document.createElement(tag);
@@ -98,6 +98,16 @@ window.mountEventTracks = async function ({ main, tag, csrf, readonly }) {
   }
   function render() {
     host.replaceChildren(message);
+    if (!data.tracks.length && selected === null) {
+      const empty = section(host, "No tracks for this event");
+      empty.append(el("p", "Tracks are optional. You can add them later.", "ew-note"));
+      const actions = el("div", undefined, "ew-track-actions");
+      if (!readonly)
+        actions.append(action("Add a track", () => choose(""), true));
+      link(actions, "Continue to people & committee →", "?step=team");
+      empty.append(actions);
+      return;
+    }
     const top = el("div", undefined, "ew-track-picker");
     host.append(top);
     for (const t of data.tracks) {
@@ -113,7 +123,8 @@ window.mountEventTracks = async function ({ main, tag, csrf, readonly }) {
       b.onclick = () => choose("");
       top.append(b);
     }
-    link(top, "View event tracks →", `/${tag}/tracks`);
+    if (data.tracks.some((t) => t.status !== "draft"))
+      link(top, "View event tracks →", `/${tag}/tracks`);
     const current = data.tracks.find((t) => t.id === selected);
     const value = current
       ? structuredClone(current)
@@ -232,6 +243,8 @@ window.mountEventTracks = async function ({ main, tag, csrf, readonly }) {
       );
       save.type = "submit";
       form.append(save);
+      if (!current)
+        form.append(action("Cancel", () => choose(data.tracks[0]?.id ?? null)));
       form.onsubmit = async (e) => {
         e.preventDefault();
         save.disabled = true;
@@ -384,7 +397,7 @@ window.mountEventTracks = async function ({ main, tag, csrf, readonly }) {
   });
   try {
     await load();
-    selected = data.tracks[0]?.id || "";
+    selected = data.tracks[0]?.id ?? null;
     render();
   } catch (e) {
     report(e.message, true);

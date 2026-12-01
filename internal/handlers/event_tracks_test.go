@@ -33,6 +33,15 @@ func TestEventTrackPublicRendering(t *testing.T) {
 		}
 		return b.String()
 	}
+	if body := render("event_track_overview", []*types.EventTrack{}); strings.TrimSpace(body) != "" {
+		t.Fatal("event without tracks displays a track section", body)
+	}
+	if body := render("event_track_select", map[string]any{"Tracks": []*types.EventTrack{}, "Selected": ""}); strings.TrimSpace(body) != "" {
+		t.Fatal("event without tracks displays an empty track selector", body)
+	}
+	if body := render("event_track_select", map[string]any{"Tracks": []*types.EventTrack{}, "Selected": "existing"}); !strings.Contains(body, `value="existing" selected`) {
+		t.Fatal("hidden assigned track was lost from the edit form", body)
+	}
 	body := render("event_track_overview", []*types.EventTrack{track})
 	if !strings.Contains(body, "Looking for a sponsor") || !strings.Contains(body, "/sponsor?event=event&amp;track=payments") {
 		t.Fatal(body)
@@ -53,6 +62,50 @@ func TestEventTrackPublicRendering(t *testing.T) {
 	if !strings.Contains(body, `alt="Example sponsor"`) || strings.Contains(body, "Looking for a sponsor") || !strings.Contains(body, "Sessions will be announced here") {
 		t.Fatal("wrong sponsor page")
 	}
+}
+
+func TestEventTracksOptional(t *testing.T) {
+	app := wizardTestApp(t)
+	c := context.Background()
+	var key string
+	if err := app.DB.QueryRow(c, `SELECT gen_random_uuid()::text`).Scan(&key); err != nil {
+		t.Fatal(err)
+	}
+	tag := "no-tracks-" + key[:8]
+	conf, err := getters.CreatePlannedEvent(app, eventplan.Basics{Tag: tag, Name: "Event without tracks", Edition: "global", Timezone: "UTC"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { app.DB.Exec(c, `DELETE FROM conferences WHERE id=$1`, conf) })
+	tracks, err := getters.ListEventTracks(app, conf)
+	if err != nil || len(tracks) != 0 {
+		t.Fatal("new events must start without tracks", tracks, err)
+	}
+	if _, err := app.DB.Exec(c, `UPDATE conferences SET publication_status='published',active=true WHERE id=$1`, conf); err != nil {
+		t.Fatal("event without tracks could not be published", err)
+	}
+	root := mux.NewRouter()
+	registerEventTracks(root, app)
+	assertNoPublicTracks := func() {
+		t.Helper()
+		for _, path := range []string{"/" + tag + "/tracks", "/" + tag + "/tracks/payments"} {
+			w := httptest.NewRecorder()
+			root.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+			if w.Code != http.StatusNotFound {
+				t.Fatalf("unexpected public track page at %s: %d", path, w.Code)
+			}
+		}
+	}
+	assertNoPublicTracks()
+	catalog, err := getters.ListTrackDefinitions(app)
+	if err != nil || len(catalog) == 0 {
+		t.Fatal("missing track catalog", err)
+	}
+	_, err = getters.SaveEventTrack(app, conf, getters.EventTrackInput{TrackID: catalog[0].ID, Name: "Optional draft", Color: "#DB7900", Status: "draft", SponsorAvailability: "closed"})
+	if err != nil {
+		t.Fatal("could not add a track later", err)
+	}
+	assertNoPublicTracks()
 }
 
 func TestEventTracksAccessAndInquiry(t *testing.T) {

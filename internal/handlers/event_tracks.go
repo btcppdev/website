@@ -189,6 +189,10 @@ func eventTracksPublic(w http.ResponseWriter, r *http.Request, app *config.AppCo
 		return
 	}
 	page := EventTrackPage{Conf: conf, Tracks: publicEventTracks(app, conf), Year: helpers.CurrentYear()}
+	if len(page.Tracks) == 0 {
+		http.NotFound(w, r)
+		return
+	}
 	slug := mux.Vars(r)["track"]
 	if slug != "" {
 		for _, t := range page.Tracks {

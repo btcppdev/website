@@ -2703,7 +2703,7 @@ func Routes(app *config.AppContext) (http.Handler, error) {
 	fs := http.FileServer(http.Dir("static"))
 	r.PathPrefix("/static/").Handler(http.StripPrefix("/static/", staticCache(fs)))
 
-	return requestLog(app, redirectTrailingSlash(noIndexRobots(r))), nil
+	return requestLog(app, redirectTrailingSlash(noIndexRobots(redirectRenamedConferences(r)))), nil
 }
 
 func getFaviconHandler(name string) func(http.ResponseWriter, *http.Request) {

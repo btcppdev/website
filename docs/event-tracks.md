@@ -1,5 +1,11 @@
 # Event tracks
 
+Tracks are optional. Events start without tracks and can be saved and published
+without adding any. Event administrators can skip the **Tracks (optional)** step
+or choose **Add a track** at `/{event}/admin/setup?step=tracks` at any time.
+Events without tracks have no public track section or empty track selectors;
+track listing pages only become available once a track is published.
+
 Event administrators manage tracks at `/{event}/admin/setup?step=tracks`.
 Choose a reusable theme or create one, then set its event-specific description,
 color, display order, steering members, and sponsorship. A committee member may
