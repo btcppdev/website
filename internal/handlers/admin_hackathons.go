@@ -27,6 +27,7 @@ import (
 )
 
 type HackathonAdminPage struct {
+	Tracks                      []*types.EventTrack
 	CommunityPool               *prizepool.Pool
 	Competitions                []*types.HackathonCompetition
 	Conf                        *types.Conf
@@ -2196,6 +2197,11 @@ func HackathonAdminAwards(w http.ResponseWriter, r *http.Request, ctx *config.Ap
 		Year:                  helpers.CurrentYear(),
 	}
 	populateAdminHackathonCounts(ctx, page)
+	page.Tracks, err = getters.ListEventTracks(ctx, conf.Ref)
+	if err != nil {
+		http.Error(w, "Unable to load tracks", 500)
+		return
+	}
 	if err := ctx.TemplateCache.ExecuteTemplate(w, "admin/hackathon_awards.tmpl", page); err != nil {
 		ctx.Err.Printf("/admin/hackathons/%s/awards template: %s", competitionID, err)
 		http.Error(w, "Unable to load page", http.StatusInternalServerError)
@@ -4378,6 +4384,7 @@ func awardInputFromRequest(w http.ResponseWriter, r *http.Request, competitionID
 		return getters.AwardInput{}, err
 	}
 	in := getters.AwardInput{
+		EventTrackID:        optionalTrackFormValue(r),
 		CompetitionID:       strings.TrimSpace(competitionID),
 		SponsoredByOrgID:    strings.TrimSpace(r.FormValue("SponsoredByOrgID")),
 		AwardType:           awardTypeFromForm(r),

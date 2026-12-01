@@ -90,6 +90,7 @@ type ScorecardRankingsInput struct {
 }
 
 type AwardInput struct {
+	EventTrackID        *string
 	CompetitionID       string
 	SponsoredByOrgID    string
 	AwardType           string

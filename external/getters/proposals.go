@@ -13,6 +13,7 @@ import (
 // ProposalInput is the data needed to create a Proposal DB row from a form
 // submission.
 type ProposalInput struct {
+	EventTrackID    *string
 	Title           string
 	Description     string
 	Setup           string
@@ -267,7 +268,7 @@ func queryProposalsPostgres(ctx *config.AppContext, where string, args ...interf
 			proposals.setup, proposals.comments, proposals.talk_type,
 			proposals.status, proposals.desired_duration_min,
 			proposals.avail_duration_min, proposals.invite_token,
-			coalesce(proposals.conference_id::text, '')
+			coalesce(proposals.conference_id::text, ''),coalesce(proposals.event_track_id::text,'')
 		FROM proposals
 		`+where+`
 		ORDER BY proposals.created_at DESC, proposals.title
@@ -294,7 +295,7 @@ func queryProposalsPostgres(ctx *config.AppContext, where string, args ...interf
 			&proposal.DesiredDuration,
 			&proposal.AvailDuration,
 			&proposal.InviteToken,
-			&confID,
+			&confID, &proposal.EventTrackID,
 		); err != nil {
 			return nil, fmt.Errorf("scan proposal: %w", err)
 		}
@@ -307,6 +308,19 @@ func queryProposalsPostgres(ctx *config.AppContext, where string, args ...interf
 		return nil, fmt.Errorf("iterate proposals: %w", err)
 	}
 	rows.Close()
+	trackIDs := []string{}
+	for _, p := range out {
+		if p.EventTrackID != "" {
+			trackIDs = append(trackIDs, p.EventTrackID)
+		}
+	}
+	tracks, err := EventTracksByIDs(ctx, trackIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range out {
+		p.Track = tracks[p.EventTrackID]
+	}
 	if err := hydrateProposalSpeakerConfRefsPostgres(ctx, ids, byID); err != nil {
 		return nil, err
 	}
@@ -378,6 +392,9 @@ func UpdateProposal(ctx *config.AppContext, proposalID string, in ProposalInput)
 	}
 	if in.AvailDuration > 0 {
 		addSet("avail_duration_min", in.AvailDuration)
+	}
+	if in.EventTrackID != nil {
+		addSet("event_track_id", nullableUUID(*in.EventTrackID))
 	}
 	if len(setParts) == 0 {
 		return nil

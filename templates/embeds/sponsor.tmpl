@@ -3,6 +3,7 @@
   <head>
     {{ template "site_seo" (dict "Title" "Sponsor bitcoin++" "Description" "Sponsor bitcoin++ conferences, workshops, and hackathons for technical bitcoin builders." "Path" "/sponsor" "Image" "/static/img/atxpromo.png") }}
     {{ template "form_page_header" . }}
+<link rel="stylesheet" href="/static/css/event-tracks.css?v=20261130">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✨</text></svg>">
   </head>
   <body class="btcpp-form-page">
@@ -23,7 +24,12 @@
             hx-validate="true"
             hx-disabled-elt="find input[type='text'], find button"
             >
-                <div class="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
+                {{ with .Track }}
+<div class="event-track-inquiry"><h3>Sponsor the {{ .Name }} track.</h3><p>{{ .ConferenceName }}</p><p>Tell us about your organization. Our sponsorship team will follow up to confirm the partnership.</p></div>
+<input type="hidden" name="TrackEvent" value="{{ .ConferenceTag }}"><input type="hidden" name="TrackSlug" value="{{ .Slug }}">
+<label class="event-track-select"><span>Interested in</span><select name="TrackScope"><option value="event">This event</option><option value="series">The annual series</option></select></label>
+{{ end }}
+<div class="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
                     <div class="sm:col-span-2">
                         <label for="Name" class="block text-sm/6 font-semibold text-gray-900">Your Name</label>
                         <div class="mt-2.5">

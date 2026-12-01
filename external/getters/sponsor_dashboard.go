@@ -1334,6 +1334,7 @@ func listSponsorPrizeEntries(ctx *config.AppContext, organizationID string, incl
 }
 
 type SponsorAwardProposalInput struct {
+	EventTrackID        *string
 	SponsorshipID       string
 	ConferenceID        string
 	CompetitionID       string
@@ -1407,6 +1408,9 @@ func CreateSponsorAwardProposal(ctx *config.AppContext, in SponsorAwardProposalI
 		return nil, fmt.Errorf("begin sponsor award proposal: %w", err)
 	}
 	defer tx.Rollback(dbctx)
+	if err := validateSponsorEventTrack(ctx, tx, in.ConferenceID, in.EventTrackID, ""); err != nil {
+		return nil, err
+	}
 	var proposalLimit int
 	if err := tx.QueryRow(dbctx, `
 		SELECT entitlements.sponsor_award_limit
@@ -1457,19 +1461,22 @@ func CreateSponsorAwardProposal(ctx *config.AppContext, in SponsorAwardProposalI
 			sponsorship_id, conference_id, competition_id, submitted_by_person_id,
 			title, description, judging_instructions, max_awardees,
 			opt_in_required, finalists_only, prize_type, prize_title,
-			prize_description, prize_value_text
-		) VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			prize_description, prize_value_text,event_track_id
+		) VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,NULLIF($15,'')::uuid)
 		RETURNING id::text, created_at, updated_at
 	`, proposal.SponsorshipID, proposal.ConferenceID, proposal.CompetitionID,
 		proposal.SubmittedByPersonID, proposal.Title, proposal.Description,
 		proposal.JudgingInstructions, proposal.MaxAwardees, proposal.OptInRequired,
 		proposal.FinalistsOnly, proposal.PrizeType, proposal.PrizeTitle,
-		proposal.PrizeDescription, proposal.PrizeValueText).Scan(
+		proposal.PrizeDescription, proposal.PrizeValueText, in.EventTrackID).Scan(
 		&proposal.ID, &proposal.CreatedAt, &proposal.UpdatedAt); err != nil {
 		return nil, fmt.Errorf("create sponsor award proposal: %w", err)
 	}
 	if err := tx.Commit(dbctx); err != nil {
 		return nil, fmt.Errorf("commit sponsor award proposal: %w", err)
+	}
+	if in.EventTrackID != nil {
+		proposal.EventTrackID = *in.EventTrackID
 	}
 	return proposal, nil
 }
@@ -1508,7 +1515,7 @@ func UpdateSponsorAwardProposal(ctx *config.AppContext, proposalID, organization
 			sponsorships.organization_id::text, proposals.status,
 			coalesce(proposals.award_id::text, ''),
 			coalesce(primary_prize.id::text, ''),
-			`+sponsorChallengeStartSQL+`, conferences.start_date
+			`+sponsorChallengeStartSQL+`, conferences.start_date, coalesce(proposals.event_track_id::text, '')
 		FROM sponsor_award_proposals proposals
 		JOIN sponsorships ON sponsorships.id = proposals.sponsorship_id
 		JOIN competitions ON competitions.id = proposals.competition_id
@@ -1524,9 +1531,15 @@ func UpdateSponsorAwardProposal(ctx *config.AppContext, proposalID, organization
 	`, proposalID, organizationID).Scan(
 		&proposal.ID, &proposal.SponsorshipID, &proposal.ConferenceID,
 		&proposal.CompetitionID, &proposal.OrganizationID, &proposal.Status,
-		&awardID, &prizeID, &hackingStartsAt, &conferenceStartsAt,
+		&awardID, &prizeID, &hackingStartsAt, &conferenceStartsAt, &proposal.EventTrackID,
 	); err != nil {
 		return nil, fmt.Errorf("sponsor challenge not found")
+	}
+	if err := validateSponsorEventTrack(ctx, tx, proposal.ConferenceID, in.EventTrackID, proposal.EventTrackID); err != nil {
+		return nil, err
+	}
+	if in.EventTrackID != nil {
+		proposal.EventTrackID = *in.EventTrackID
 	}
 	if proposal.Status != "pending" && proposal.Status != "approved" {
 		return nil, fmt.Errorf("only pending or approved challenges can be edited")
@@ -1544,11 +1557,11 @@ func UpdateSponsorAwardProposal(ctx *config.AppContext, proposalID, organization
 			title = $2, description = $3, judging_instructions = $4,
 			max_awardees = $5, opt_in_required = $6, finalists_only = $7,
 			prize_type = $8, prize_title = $9, prize_description = $10,
-			prize_value_text = $11
+			prize_value_text = $11,event_track_id=CASE WHEN $12::text IS NULL THEN event_track_id ELSE NULLIF($12,'')::uuid END
 		WHERE id = $1::uuid
 	`, proposal.ID, in.Title, in.Description, in.JudgingInstructions,
 		in.MaxAwardees, in.OptInRequired, in.FinalistsOnly, in.PrizeType,
-		in.PrizeTitle, in.PrizeDescription, in.PrizeValueText); err != nil {
+		in.PrizeTitle, in.PrizeDescription, in.PrizeValueText, in.EventTrackID); err != nil {
 		return nil, fmt.Errorf("update sponsor challenge proposal: %w", err)
 	}
 	if proposal.Status == "approved" {
@@ -1798,7 +1811,7 @@ func listSponsorAwardProposals(ctx *config.AppContext, where string, arg string)
 			coalesce(proposals.award_id::text, ''), proposals.created_at, proposals.updated_at,
 			coalesce(primary_prize.id::text, ''),
 			coalesce(nullif(conferences.description, ''), conferences.tag), competitions.title,
-			`+sponsorChallengeStartSQL+`
+			`+sponsorChallengeStartSQL+`,coalesce(proposals.event_track_id::text,'')
 		FROM sponsor_award_proposals proposals
 		JOIN sponsorships ON sponsorships.id = proposals.sponsorship_id
 		JOIN organizations ON organizations.id = sponsorships.organization_id
@@ -1830,7 +1843,7 @@ func listSponsorAwardProposals(ctx *config.AppContext, where string, arg string)
 			&proposal.Status, &proposal.ReviewNotes, &proposal.ReviewedByPersonID,
 			&reviewedAt, &proposal.AwardID, &proposal.CreatedAt, &proposal.UpdatedAt,
 			&proposal.PrizeID, &proposal.ConferenceTitle, &proposal.CompetitionTitle,
-			&editableUntil); err != nil {
+			&editableUntil, &proposal.EventTrackID); err != nil {
 			return nil, fmt.Errorf("scan sponsor award proposal: %w", err)
 		}
 		if reviewedAt.Valid {

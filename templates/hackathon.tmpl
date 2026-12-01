@@ -361,6 +361,7 @@
         </div>
       </div>
       {{ with .CommunityPool }}<article class="hack-bounty-card community-award"><div class="hack-bounty-card__sponsor">[ Community funded ]</div><h3>Community prize</h3><div class="hack-bounty-card__prize-head"><span>Confirmed prize funding</span><strong>{{ .Sats }} sats</strong></div><p>Funded by Bitcoin builders and supporters. The award grows with every contribution.</p><a href="#community-prize" class="hack-button hack-button--light">Contribute to the prize →</a></article>{{ end }}
+      <div class="event-track-filter" data-track-filter="#awards"></div>
       {{ if .Awards }}
       {{ $podiumAwards := .PodiumAwards }}
       {{ if $podiumAwards }}
@@ -523,7 +524,7 @@
 {{ $page := .Page }}
 {{ $award := .Award }}
 {{ $rank := .Rank }}
-<article class="hack-card hack-award-card{{ if gt $rank 0 }} hack-award-card--podium hack-award-card--place-{{ $rank }}{{ end }}" id="award-{{ $page.AwardSlug $award }}"{{ if and $page.FocusedAward (eq $page.FocusedAward.ID $award.ID) }} data-focused-award="true"{{ end }}>
+<article class="hack-card hack-award-card{{ if gt $rank 0 }} hack-award-card--podium hack-award-card--place-{{ $rank }}{{ end }}" data-track-id="{{ if and $award.Track $award.Track.Public }}{{ $award.Track.ID }}{{ end }}" data-track-name="{{ if and $award.Track $award.Track.Public }}{{ $award.Track.Name }}{{ end }}" id="award-{{ $page.AwardSlug $award }}"{{ if and $page.FocusedAward (eq $page.FocusedAward.ID $award.ID) }} data-focused-award="true"{{ end }}>
   {{ if eq $rank 1 }}<div class="hack-award-card__trophy"><img src="/static/img/rebrand/hackathon-trophy.jpg" alt="Orange championship trophy" loading="lazy"></div>{{ end }}
   <div class="hack-card__body">
     {{ if gt $rank 0 }}<div class="hack-award-card__place">{{ $page.AwardPodiumLabel $award }}</div>{{ end }}
@@ -541,7 +542,7 @@
         {{ with $page.AwardSponsorURL $award }}<a class="hack-sponsored-award-logo" href="{{ . }}" target="_blank" rel="noreferrer"><img src="{{ $page.AwardLogoURL $award }}" alt="{{ $page.AwardLogoAlt $award }}"></a>{{ else }}<div class="hack-sponsored-award-logo"><img src="{{ $page.AwardLogoURL $award }}" alt="{{ $page.AwardLogoAlt $award }}"></div>{{ end }}
       {{ end }}{{ end }}
     </div>
-    <h3><a class="hack-bounty-card__permalink" href="{{ $page.AwardURL $award }}">{{ $award.Title }} <span aria-hidden="true">#</span></a></h3>
+    <h3><a class="hack-bounty-card__permalink" href="{{ $page.AwardURL $award }}">{{ $award.Title }} <span aria-hidden="true">#</span></a></h3>{{ template "event_track_badge" $award.Track }}
     {{ $prizes := $page.AwardPrizes $award }}
     {{ if $prizes }}
     <div class="hack-award-card__value">

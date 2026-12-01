@@ -3063,13 +3063,13 @@ func createAwardPostgres(ctx *config.AppContext, in AwardInput) (string, error) 
 		INSERT INTO awards (
 			competition_id, public_slug, sponsored_by_org_id, award_type, title, description,
 			judging_instructions,
-			award_rank, max_awardees, opt_in_required, finalists_only, status
+			award_rank, max_awardees, opt_in_required, finalists_only, status,event_track_id
 		)
-		VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12,NULLIF($13,'')::uuid)
 		ON CONFLICT (competition_id, public_slug) DO NOTHING
 		RETURNING id::text
 	`, in.CompetitionID, publicSlug, in.SponsoredByOrgID, in.AwardType, in.Title, in.Description,
-			in.JudgingInstructions, in.AwardRank, in.MaxAwardees, in.OptInRequired, in.FinalistsOnly, in.Status).Scan(&id)
+			in.JudgingInstructions, in.AwardRank, in.MaxAwardees, in.OptInRequired, in.FinalistsOnly, in.Status, in.EventTrackID).Scan(&id)
 		if err == nil {
 			return id, nil
 		}
@@ -3152,17 +3152,22 @@ func updateAwardPostgres(ctx *config.AppContext, awardID string, in AwardInput) 
 			max_awardees = $9,
 			opt_in_required = $10,
 			finalists_only = $11,
-			status = $12
+			status = $12,event_track_id=CASE WHEN $13::text IS NULL THEN event_track_id ELSE NULLIF($13,'')::uuid END
 		WHERE id::text = $1
 			AND competition_id::text = $2
 			AND archived_at IS NULL
 	`, awardID, in.CompetitionID, in.SponsoredByOrgID, in.AwardType, in.Title, in.Description,
-		in.JudgingInstructions, in.AwardRank, in.MaxAwardees, in.OptInRequired, in.FinalistsOnly, in.Status)
+		in.JudgingInstructions, in.AwardRank, in.MaxAwardees, in.OptInRequired, in.FinalistsOnly, in.Status, in.EventTrackID)
 	if err != nil {
 		return fmt.Errorf("update award %s: %w", awardID, err)
 	}
 	if commandTag.RowsAffected() != 1 {
 		return fmt.Errorf("award %s not found", awardID)
+	}
+	if in.EventTrackID != nil {
+		if _, err := tx.Exec(dbctx, `UPDATE sponsor_award_proposals SET event_track_id=NULLIF($2,'')::uuid WHERE award_id::text=$1`, awardID, *in.EventTrackID); err != nil {
+			return err
+		}
 	}
 	if !in.OptInRequired {
 		if _, err := tx.Exec(dbctx, `
@@ -3316,6 +3321,10 @@ func listAwardsForCompetitionByArchiveStatePostgres(ctx *config.AppContext, comp
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate awards for competition %s: %w", competitionID, err)
+	}
+	rows.Close()
+	if err := hydrateAwardTracks(ctx, out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

@@ -22,6 +22,7 @@ import (
 // Admins can set keynote / hackathon (speaker-side form clamps to
 // talk / workshop / panel).
 type AdminEditProposalPage struct {
+	Tracks    []*types.EventTrack
 	Conf      *types.Conf
 	Proposal  *types.Proposal
 	TalkTypes []string
@@ -142,7 +143,12 @@ func AdminEditProposal(w http.ResponseWriter, r *http.Request, ctx *config.AppCo
 		if a, err := strconv.Atoi(r.PostForm.Get("AvailDuration")); err == nil && a > 0 {
 			availDur = a
 		}
+		if !secureTokenEqual(resourcesCSRF, r.PostForm.Get("csrf")) {
+			http.Error(w, "Invalid CSRF token", 403)
+			return
+		}
 		in := getters.ProposalInput{
+			EventTrackID:    optionalTrackFormValue(r),
 			Title:           r.PostForm.Get("Title"),
 			Description:     r.PostForm.Get("Description"),
 			Setup:           r.PostForm.Get("Setup"),
@@ -197,6 +203,9 @@ func AdminEditProposal(w http.ResponseWriter, r *http.Request, ctx *config.AppCo
 }
 
 func renderAdminEditProposal(w http.ResponseWriter, ctx *config.AppContext, page *AdminEditProposalPage) {
+	if ctx.DB != nil && page.Conf != nil {
+		page.Tracks, _ = getters.ListEventTracks(ctx, page.Conf.Ref)
+	}
 	if err := ctx.TemplateCache.ExecuteTemplate(w, "admin/edit_proposal.tmpl", page); err != nil {
 		http.Error(w, "render failed", http.StatusInternalServerError)
 		ctx.Err.Printf("/%s/admin/proposal/%s/edit render: %s", page.Conf.Tag, page.Proposal.ID, err)

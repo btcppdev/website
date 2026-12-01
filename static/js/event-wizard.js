@@ -7,6 +7,7 @@
     ),
     csrf = root.dataset.csrf;
   const steps = [
+
     [
       "basics",
       "Event basics",
@@ -31,6 +32,7 @@
       "Make room to build.",
       "Add an optional hackathon, then set its schedule, prizes, and judging.",
     ],
+    ["tracks","Tracks","Follow the ideas.","Connect sessions, challenges, committee members, and sponsors."],
     [
       "team",
       "People & committee",
@@ -511,6 +513,7 @@
     }
     payload = () => h;
   }
+  if (current[0] === "tracks") { window.mountEventTracks({main, tag:data.tag, csrf, readonly}); }
   if (current[0] === "team") {
     const people = data.team || [],
       s = section("The team");
@@ -532,34 +535,8 @@
         el("small", "", p.responsibility),
       );
       if (p.role === "steering") {
-        if (readonly) {
-          if (p.track) text.append(el("small", "", "Track · " + p.track));
-        } else {
-          const editor = el("form", "ew-track-editor");
-          const label = el("label", "ew-field");
-          const input = el("input");
-          label.append(el("span", "", "Track (optional)"));
-          input.type = "text";
-          input.value = p.track || "";
-          input.maxLength = 120;
-          label.append(input);
-          const save = el("button", "ew-secondary", "Save track");
-          save.type = "submit";
-          editor.append(label, save);
-          editor.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            if (save.disabled) return;
-            save.disabled = true;
-            try {
-              await request("steering-track", {id: p.id, track: input.value});
-              p.track = input.value.trim();
-              input.value = p.track;
-              show("Track saved");
-            } catch (error) { show(error.message, true); }
-            finally { save.disabled = false; }
-          });
-          text.append(editor);
-        }
+        if (p.track) text.append(el("small", "", "Tracks · " + p.track));
+        if (!readonly) text.append(link("Manage track assignments →", "?step=tracks"));
       }
       li.append(text);
       const status = el("div");
@@ -795,12 +772,7 @@
           ["admin", "Event administrator"],
         ],
       );
-      const track = field(g, member, "track", "Track (optional)", "text", "Shown on the public committee card.");
-      track.maxLength = 120;
-      role.addEventListener("change", () => {
-        track.parentElement.hidden = role.value !== "steering";
-        if (role.value !== "steering") { member.track = ""; track.value = ""; }
-      });
+
       field(
         g,
         member,
@@ -1233,7 +1205,7 @@
     "ew-footer" + (current[0] === "team" ? " ew-footer--inline" : ""),
   );
   footer.append(message);
-  if (!["artwork", "team", "readiness"].includes(current[0])) {
+  if (!["artwork", "team", "tracks", "readiness"].includes(current[0])) {
     const save = button(
       data.new ? "Create draft event" : "Save " + current[1].toLowerCase(),
       async () => {

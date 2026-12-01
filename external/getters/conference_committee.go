@@ -17,7 +17,7 @@ func ListConferenceCommittee(ctx *config.AppContext, confID string) ([]*types.Co
 		return nil, fmt.Errorf("database is not configured")
 	}
 	rows, err := ctx.DB.Query(ctx.DatabaseContext(), `
-  SELECT p.id::text, p.name, p.norm_photo_path, p.company, p.org_logo_path, m.track,
+  SELECT m.id::text,p.id::text, p.name, p.norm_photo_path, p.company, p.org_logo_path, m.track,
    coalesce(o.id::text,''), coalesce(o.name,''), coalesce(o.logo_light_url,''), coalesce(o.logo_dark_url,'')
   FROM event_team_members m
   JOIN people p ON p.id=m.person_id
@@ -36,13 +36,13 @@ func ListConferenceCommittee(ctx *config.AppContext, confID string) ([]*types.Co
 	for rows.Next() {
 		person := new(types.Speaker)
 		org := new(types.Org)
-		var track string
-		if err := rows.Scan(&person.ID, &person.Name, &person.Photo, &person.Company, &person.OrgLogo, &track, &org.Ref, &org.Name, &org.LogoLight, &org.LogoDark); err != nil {
+		var memberID, track string
+		if err := rows.Scan(&memberID, &person.ID, &person.Name, &person.Photo, &person.Company, &person.OrgLogo, &track, &org.Ref, &org.Name, &org.LogoLight, &org.LogoDark); err != nil {
 			return nil, fmt.Errorf("scan steering committee: %w", err)
 		}
 		member := byPerson[person.ID]
 		if member == nil {
-			member = &types.ConferenceCommitteeMember{Speaker: person, Track: strings.TrimSpace(track)}
+			member = &types.ConferenceCommitteeMember{MemberID: memberID, Speaker: person, Track: strings.TrimSpace(track)}
 			byPerson[person.ID] = member
 			members = append(members, member)
 		}
@@ -54,6 +54,35 @@ func ListConferenceCommittee(ctx *config.AppContext, confID string) ([]*types.Co
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate steering committee: %w", err)
+	}
+	rows.Close()
+	tracks, err := ListEventTracks(ctx, confID)
+	if err != nil {
+		return nil, err
+	}
+	for _, member := range members {
+		names := []string{}
+		hasLinks := false
+		for _, track := range tracks {
+			for _, m := range track.Members {
+				if m.MemberID == member.MemberID {
+					hasLinks = true
+				}
+			}
+			if !track.Public() {
+				continue
+			}
+			for _, m := range track.Members {
+				if m.MemberID == member.MemberID {
+					member.Tracks = append(member.Tracks, track)
+					names = append(names, track.Name)
+					break
+				}
+			}
+		}
+		if hasLinks {
+			member.Track = strings.Join(names, ", ")
+		}
 	}
 	return members, nil
 }

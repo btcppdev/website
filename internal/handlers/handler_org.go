@@ -194,6 +194,7 @@ func maxSessionDay(keys []string) (int, error) {
 
 func talkToSession(ctx *config.AppContext, talk *types.Talk, conf *types.Conf) *types.Session {
 	sesh := &types.Session{
+		Track:         talk.Track,
 		Name:          talk.Name,
 		Description:   talk.Description,
 		Speakers:      talk.Speakers,

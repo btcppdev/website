@@ -129,7 +129,8 @@
                 <fieldset>
                   <legend>Challenge</legend>
                   <div class="sponsor-benefit-form__grid">
-                    <label class="is-wide"><span>Challenge name</span><input name="Title" required maxlength="160" placeholder="Best privacy project"></label>
+                    {{ template "event_track_select" (dict "Tracks" (index $.TrackOptions .Conference.Ref) "Selected" "") }}
+ <label class="is-wide"><span>Challenge name</span><input name="Title" required maxlength="160" placeholder="Best privacy project"></label>
                     <label class="is-wide"><span>Description</span><textarea name="Description" rows="3" maxlength="4000" placeholder="What kind of work should this award celebrate?"></textarea></label>
                     <label class="is-wide"><span>Judging guidance</span><textarea name="JudgingInstructions" rows="2" maxlength="4000" placeholder="What should judges pay attention to?"></textarea></label>
                     <label><span>Maximum winners</span><input name="MaxAwardees" type="number" min="1" max="100" value="1" required></label>
@@ -208,7 +209,8 @@
                 <fieldset>
                   <legend>Challenge</legend>
                   <div class="sponsor-benefit-form__grid">
-                    <label class="is-wide"><span>Challenge name</span><input name="Title" value="{{ .Title }}" required maxlength="160"></label>
+                    {{ template "event_track_select" (dict "Tracks" (index $.TrackOptions .ConferenceID) "Selected" .EventTrackID) }}
+ <label class="is-wide"><span>Challenge name</span><input name="Title" value="{{ .Title }}" required maxlength="160"></label>
                     <label class="is-wide"><span>Description</span><textarea name="Description" rows="3" maxlength="4000">{{ .Description }}</textarea></label>
                     <label class="is-wide"><span>Judging guidance</span><textarea name="JudgingInstructions" rows="2" maxlength="4000">{{ .JudgingInstructions }}</textarea></label>
                     <label><span>Maximum winners</span><input name="MaxAwardees" type="number" min="1" max="100" value="{{ .MaxAwardees }}" required></label>

@@ -187,6 +187,7 @@ type Scorecard struct {
 }
 
 type Award struct {
+	Track               *EventTrack
 	ID                  string
 	CompetitionID       string
 	PublicSlug          string

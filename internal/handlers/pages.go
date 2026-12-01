@@ -63,6 +63,7 @@ type ConfPage struct {
 	CommunitySpeakers []*types.Speaker
 	AttendeeSponsors  map[string][]*types.Org
 	SteeringCommittee []*types.ConferenceCommitteeMember
+	Tracks            []*types.EventTrack
 	Buckets           map[string]types.SessionTime
 	Days              []*Day
 
@@ -865,6 +866,8 @@ type RunOfShowCrew struct {
 // walkthrough page for individual proposal decisions. Current is nil
 // when the queue is empty (template renders an empty state).
 type ReviewProposalPage struct {
+	Tracks       []*types.EventTrack
+	TrackCSRF    string
 	Conf         *types.Conf
 	Current      *types.Proposal
 	Speakers     []*types.SpeakerConf // resolved for Current
@@ -1440,6 +1443,7 @@ type EmailComposeData struct {
 }
 
 type SponsorFormPage struct {
+	Track       *types.EventTrack
 	Confs       []*types.Conf
 	ConfItems   []types.CheckItem
 	SponsorOpps []types.CheckItem

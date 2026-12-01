@@ -205,6 +205,7 @@ type (
 	}
 
 	SponsorAwardProposal struct {
+		EventTrackID        string
 		ID                  string
 		SponsorshipID       string
 		ConferenceID        string

@@ -12,7 +12,7 @@
     <main class="watch-shell">
       <section class="watch-hero">
 
-        <h1>{{ .Title }}</h1>
+        <h1>{{ .Title }}</h1>{{ with .ConfTalk }}{{ template "event_track_badge" .Track }}{{ end }}
         {{ if .Speakers }}
         <p class="watch-hero__speakers">with {{ range $idx, $speaker := .Speakers }}{{ if $idx }}, {{ end }}{{ if $path := speakerPublicPath $speaker }}<a href="{{ $path }}">{{ $speaker.Name }}</a>{{ else }}{{ $speaker.Name }}{{ end }}{{ end }}</p>
         {{ end }}

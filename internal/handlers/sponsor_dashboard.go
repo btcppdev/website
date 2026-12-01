@@ -26,6 +26,7 @@ import (
 )
 
 type SponsorDashboardPage struct {
+	TrackOptions                   map[string][]*types.EventTrack
 	Memberships                    []*types.OrganizationMembership
 	SponsorMemberships             []*types.OrganizationMembership
 	Membership                     *types.OrganizationMembership
@@ -406,7 +407,14 @@ func SponsorDashboard(w http.ResponseWriter, r *http.Request, ctx *config.AppCon
 		return upcoming[i].Conference.StartDate.Before(upcoming[j].Conference.StartDate)
 	})
 
+	trackOptions := map[string][]*types.EventTrack{}
+	for _, event := range events {
+		if event != nil && event.Conference != nil {
+			trackOptions[event.Conference.Ref] = publicEventTracks(ctx, event.Conference)
+		}
+	}
 	page := &SponsorDashboardPage{
+		TrackOptions:                   trackOptions,
 		Memberships:                    memberships,
 		SponsorMemberships:             sponsorMemberships,
 		Membership:                     membership,
@@ -851,6 +859,7 @@ func sponsorAwardProposalInputFromForm(r *http.Request) getters.SponsorAwardProp
 		maxAwardees = 0
 	}
 	return getters.SponsorAwardProposalInput{
+		EventTrackID:  optionalTrackFormValue(r),
 		SponsorshipID: r.FormValue("SponsorshipID"),
 		ConferenceID:  r.FormValue("ConferenceID"),
 		CompetitionID: r.FormValue("CompetitionID"),

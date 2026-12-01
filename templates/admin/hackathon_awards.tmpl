@@ -163,6 +163,7 @@
                 <summary class="cursor-pointer text-sm font-semibold text-gray-900">Edit award</summary>
                 <form method="POST" action="{{ $.AwardsURL $.Competition }}/update" class="mt-3 grid gap-3">
                   <input type="hidden" name="AwardID" value="{{ .ID }}">
+ {{ $selectedTrack:="" }}{{ with .Track }}{{ $selectedTrack = .ID }}{{ end }}{{ template "event_track_select" (dict "Tracks" $.Tracks "Selected" $selectedTrack) }}
                   <div class="grid gap-3 sm:grid-cols-2">
                     <div>
                       <label for="AwardType-{{ .ID }}" class="block text-xs font-medium text-gray-700">Type *</label>
@@ -489,6 +490,7 @@
             <p class="mt-1 text-sm text-gray-600">No awards configured yet.</p>
             {{ end }}
             <form method="POST" action="{{ .AwardsURL .Competition }}" class="mt-4 grid gap-4">
+{{ template "event_track_select" (dict "Tracks" .Tracks "Selected" "") }}
               <div>
                 <label for="AwardType" class="block text-sm font-medium text-gray-700">Type *</label>
                 <select id="AwardType" name="AwardType" required

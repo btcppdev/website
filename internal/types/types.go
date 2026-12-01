@@ -441,6 +441,8 @@ type (
 	Speakers []*Speaker
 
 	Proposal struct {
+		EventTrackID    string
+		Track           *EventTrack
 		ID              string
 		Name            string
 		Title           string
@@ -498,6 +500,7 @@ type (
 	}
 
 	ConfTalk struct {
+		Track           *EventTrack
 		ID              string
 		Conf            *Conf
 		Proposal        *Proposal
@@ -604,6 +607,7 @@ type (
 	}
 
 	Talk struct {
+		Track       *EventTrack
 		ID          string
 		Name        string
 		Description string
@@ -644,6 +648,7 @@ type (
 	}
 
 	Session struct {
+		Track           *EventTrack
 		Name            string
 		Description     string
 		Speakers        []*Speaker

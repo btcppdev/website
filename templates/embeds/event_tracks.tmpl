@@ -1,0 +1,22 @@
+{{ define "event_track_badge" }}{{ if and . .Public }}<a class="event-track-badge" href="{{ .URL }}"><span style="background-color:{{ .Color }}" aria-hidden="true"></span>{{ .Name }}</a>{{ end }}{{ end }}
+{{ define "event_track_sponsor" }}
+{{ if and .SponsorConfirmed .Sponsor }}
+<div class="event-track-sponsor"><span>Track sponsor</span><a href="{{ if .Sponsor.Website }}{{ .Sponsor.Website }}{{ else }}{{ .URL }}{{ end }}" class="event-track-sponsor__brand">{{ if .SponsorLogo }}<img src="{{ .SponsorLogo }}" alt="{{ .Sponsor.Name }}" loading="lazy">{{ else }}<strong>{{ .Sponsor.Name }}</strong>{{ end }}</a></div>
+{{ else if .OpenForSponsor }}
+<div class="event-track-sponsor event-track-sponsor--open"><span>Looking for a sponsor</span><a href="{{ .InquiryURL }}">Sponsor this track <span aria-hidden="true">→</span></a></div>
+{{ else if or (eq .SponsorAvailability "reserved") .SponsorshipID }}<div class="event-track-sponsor"><span>Sponsorship reserved</span></div>{{ end }}
+{{ end }}
+{{ define "event_track_overview" }}{{ if . }}
+<section class="rebrand-section event-tracks" id="tracks" aria-labelledby="event-tracks-title"><div class="event-tracks__heading"><h2 id="event-tracks-title">Explore the <em>tracks.</em></h2><p>Follow the ideas. Meet the people building them.</p></div>
+<div class="event-tracks__grid">{{ range . }}{{ $art := .Artwork }}
+<article class="event-track-card{{ if $art }} event-track-card--illustrated{{ end }}" style="--track-color:{{ .Color }}">
+  {{ if $art }}<a class="event-track-card__visual" href="{{ .URL }}" aria-label="{{ .Name }} track" style="background-color:{{ $art.Background }}"><img src="{{ $art.URL }}" alt="" width="144" height="144" loading="lazy"></a>{{ end }}
+  <div class="event-track-card__body"><h3><a href="{{ .URL }}">{{ .Name }} <span aria-hidden="true">↗</span></a></h3>{{ if .Description }}<p>{{ .Description }}</p>{{ end }}</div>{{ template "event_track_sponsor" . }}</article>{{ end }}</div>
+</section>{{ end }}{{ end }}
+{{ define "event_track_select" }}
+{{ $found := false }}{{ range .Tracks }}{{ if eq .ID $.Selected }}{{ $found = true }}{{ end }}{{ end }}
+<label class="event-track-select"><span>Track</span><select name="EventTrackID"><option value="">No track</option>{{ if and .Selected (not $found) }}<option value="{{ .Selected }}" selected>Assigned by event team</option>{{ end }}{{ range .Tracks }}{{ if or (ne .Status "archived") (eq .ID $.Selected) }}<option value="{{ .ID }}" {{ if eq .ID $.Selected }}selected{{ end }}>{{ .Name }}{{ if eq .Status "draft" }} (draft){{ end }}{{ if eq .Status "archived" }} (archived){{ end }}</option>{{ end }}{{ end }}</select></label>
+{{ end }}
+{{ define "event_track_inline_editor" }}
+{{ if .Tracks }}<form class="event-track-inline-editor" data-track-editor data-endpoint="/{{ .Conf.Tag }}/admin/tracks" data-proposal="{{ .Proposal.ID }}" data-csrf="{{ .CSRF }}">{{ template "event_track_select" (dict "Tracks" .Tracks "Selected" .Proposal.EventTrackID) }}<button type="submit">Save track</button><span role="status"></span></form>{{ end }}
+{{ end }}

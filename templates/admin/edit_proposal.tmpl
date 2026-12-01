@@ -199,6 +199,8 @@
 
     <form method="POST" action="/{{ .Conf.Tag }}/admin/proposal/{{ .Proposal.ID }}/edit?return={{ .ReturnURL }}"
           class="space-y-6 bg-white shadow rounded-lg p-6">
+<input type="hidden" name="csrf" value="{{ .ResourcesCSRF }}">
+{{ template "event_track_select" (dict "Tracks" .Tracks "Selected" .Proposal.EventTrackID) }}
 
       <div>
         <label for="Title" class="block text-sm font-semibold text-gray-900">Title</label>

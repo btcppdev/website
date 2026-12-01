@@ -44,6 +44,7 @@
           {{ if $p.DesiredDuration }} &middot; {{ $p.DesiredDuration }} min{{ end }}
         </p>
         <h2 class="mt-1 text-2xl font-bold text-gray-900">{{ $p.Title }}</h2>
+{{ template "event_track_inline_editor" (dict "Tracks" $.Tracks "Conf" $.Conf "Proposal" $p "CSRF" $.TrackCSRF) }}
       </div>
 
       <div class="px-6 py-5 border-b border-gray-100">

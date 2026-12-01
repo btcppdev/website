@@ -50,6 +50,7 @@
 {{ end }}
 
 {{ define "header" }}
+<link rel="stylesheet" href="/static/css/event-tracks.css?v=20261130-deck-art"><script src="/static/js/event-tracks.js?v=20261130" defer></script>
     <link rel="stylesheet" href="/static/css/mini.css" />
     <link rel="stylesheet" href="/static/css/site-chrome.css?v=20261121-ticker-colors" />
     <link rel="stylesheet" href="/static/css/custom.css?v=20261122-dashboard-title" />
@@ -59,6 +60,8 @@
 {{ end }}
 
 {{ define "rebrand_header" }}
+<script src="/static/js/event-tracks.js?v=20261130" defer></script>
+<link rel="stylesheet" href="/static/css/event-tracks.css?v=20261130-deck-art">
     {{ template "head_meta" . }}
     <link rel="stylesheet" href="/static/css/site-chrome.css?v=20261121-ticker-colors" />
     <link rel="stylesheet" href="/static/css/btcpp-redesign.css?v=20261122-single-ticket-card" />
@@ -68,6 +71,8 @@
 {{ end }}
 
 {{ define "hackathon_header" }}
+    <link rel="stylesheet" href="/static/css/event-tracks.css?v=20261130-deck-art">
+    <script src="/static/js/event-tracks.js?v=20261130" defer></script>
     {{ template "head_meta" . }}
     <link rel="stylesheet" href="/static/css/mini.css" />
     <link rel="stylesheet" href="/static/css/site-chrome.css?v=20261121-ticker-colors" />

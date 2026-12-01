@@ -955,6 +955,7 @@ func redirectTrailingSlash(h http.Handler) http.Handler {
 
 func Routes(app *config.AppContext) (http.Handler, error) {
 	r := mux.NewRouter()
+	registerEventTracks(r, app)
 	metrics := appmetrics.New("btcpp_web", func() ([]types.BusinessMetricCount, error) {
 		return getters.ListBusinessMetricCounts(app)
 	})
@@ -5063,6 +5064,7 @@ func RenderConf(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) 
 		CommunitySpeakers:       communitySpeakers,
 		AttendeeSponsors:        conferenceAttendeeSponsors(ctx, conf, evSpeakers),
 		SteeringCommittee:       conferenceCommittee(ctx, conf),
+		Tracks:                  publicEventTracks(ctx, conf),
 		Buckets:                 buckets,
 		Days:                    days,
 		AgendaDays:              agendaDays,
@@ -5181,6 +5183,7 @@ func RenderConfSpeakers(w http.ResponseWriter, r *http.Request, ctx *config.AppC
 func getSponsorOpps() []types.CheckItem {
 	return []types.CheckItem{
 		{ItemID: "opp-event", ItemDesc: "Event Sponsorship"},
+		{ItemID: "opp-track", ItemDesc: "Track sponsorship"},
 		{ItemID: "opp-hackathon", ItemDesc: "Hackathon Sponsorship"},
 		{ItemID: "opp-workshop", ItemDesc: "Workshop Sponsorship"},
 		{ItemID: "opp-happy-hour", ItemDesc: "Happy Hour / After Party"},
@@ -5197,22 +5200,35 @@ func SponsorPage(w http.ResponseWriter, r *http.Request, ctx *config.AppContext)
 
 	switch r.Method {
 	case http.MethodGet:
+		track, err := sponsorInquiryTrack(ctx, r.URL.Query().Get("event"), r.URL.Query().Get("track"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		// Build conf items from all active future confs
 		var confItems []types.CheckItem
 		for _, c := range confs {
-			if !c.Active || !c.InFuture() {
+			if !c.Active || !c.InFuture() || !c.IsPublished() {
 				continue
 			}
 			confItems = append(confItems, types.CheckItem{
 				ItemID:   "conf-" + c.Ref,
+				Checked:  track != nil && track.ConferenceID == c.Ref,
 				ItemDesc: c.Desc + " " + c.DateDesc,
 			})
 		}
 
-		err := ctx.TemplateCache.ExecuteTemplate(w, "embeds/sponsor.tmpl", &SponsorFormPage{
+		opps := getSponsorOpps()
+		if track != nil {
+			for i := range opps {
+				opps[i].Checked = opps[i].ItemID == "opp-track"
+			}
+		}
+		err = ctx.TemplateCache.ExecuteTemplate(w, "embeds/sponsor.tmpl", &SponsorFormPage{
+			Track:       track,
 			Confs:       confs,
 			ConfItems:   confItems,
-			SponsorOpps: getSponsorOpps(),
+			SponsorOpps: opps,
 			Year:        helpers.CurrentYear(),
 		})
 		if err != nil {
@@ -5257,6 +5273,20 @@ func SponsorPage(w http.ResponseWriter, r *http.Request, ctx *config.AppContext)
 			return
 		}
 
+		track, err := sponsorInquiryTrack(ctx, r.FormValue("TrackEvent"), r.FormValue("TrackSlug"))
+		if err != nil {
+			w.Write([]byte(helpers.ErrApp(err.Error(), "sponsors")))
+			return
+		}
+		trackContext := ""
+		if track != nil {
+			scope := "This event"
+			if r.FormValue("TrackScope") == "series" {
+				scope = "Annual series (events to confirm)"
+			}
+			trackContext = fmt.Sprintf("Track sponsorship: %s — %s. Scope: %s. %s", track.Name, track.ConferenceName, scope, ctx.Env.GetURI()+track.URL())
+			comments = trackContext + "\n\n" + comments
+		}
 		// Collect selected conferences
 		var selectedConfs []string
 		for key := range r.PostForm {
@@ -5279,6 +5309,9 @@ func SponsorPage(w http.ResponseWriter, r *http.Request, ctx *config.AppContext)
 			}
 		}
 
+		if trackContext != "" {
+			selectedOpps = append(selectedOpps, trackContext)
+		}
 		htmlBody := fmt.Sprintf(
 			"<h3>Sponsor Inquiry</h3>"+
 				"<p><strong>Name:</strong> %s</p>"+
@@ -5323,7 +5356,10 @@ func SponsorPage(w http.ResponseWriter, r *http.Request, ctx *config.AppContext)
 			TextBody: []byte(textBody),
 		}
 
-		err := emails.ComposeAndSendMail(ctx, mail)
+		if track != nil {
+			mail.Title = fmt.Sprintf("Track sponsorship: %s / %s — %s", track.Name, track.ConferenceTag, org)
+		}
+		err = emails.ComposeAndSendMail(ctx, mail)
 		if err != nil {
 			ctx.Err.Printf("/sponsor failed to send email: %s", err.Error())
 			w.Write([]byte(helpers.ErrApp("Unable to send your inquiry. Please try again.", "sponsors")))

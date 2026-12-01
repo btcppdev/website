@@ -144,6 +144,7 @@
       {{ template "generic_conf_committee" $p }}
 
       {{ template "generic_conf_agenda" $p }}
+      {{ template "event_track_overview" $p.Tracks }}
 
       <section id="venue" class="rebrand-venue">
         <div class="rebrand-venue__intro">
@@ -354,6 +355,7 @@
       </div>
       {{ end }}
       <div class="rebrand-agenda-row__text">
+        {{ if and .Track .Track.Public }}<span class="event-track-caption">{{ .Track.Name }}</span>{{ end }}
         <h3>{{ if .Type }}<span class="rebrand-agenda-row__type">{{ agendaTypeLabel .Type }}</span>{{ end }}<span class="rebrand-agenda-row__title">{{ .Name }}</span></h3>
         {{ if .Speakers }}
         <p>
@@ -447,7 +449,7 @@
     <div class="btcpp-agenda-dialog__body">
       <div class="btcpp-agenda-dialog__headline">
         {{ if .Type }}<div class="btcpp-agenda-dialog__type">{{ agendaTypeLabel .Type }}</div>{{ end }}
-        <h2 id="{{ $dialogID }}-title">{{ .Name }}</h2>
+        <h2 id="{{ $dialogID }}-title">{{ .Name }}</h2>{{ template "event_track_badge" .Track }}
         {{ if .Speakers }}
         <div class="btcpp-agenda-dialog__speaker-summary">
           <div class="btcpp-agenda-dialog__speaker-avatars" aria-hidden="true">
@@ -744,7 +746,7 @@
       {{ if .ProfileURL }}</a>{{ else }}</div>{{ end }}
       <div>
         <h3>{{ if .ProfileURL }}<a href="{{ .ProfileURL }}">{{ $s.Name }}</a>{{ else }}{{ $s.Name }}{{ end }}</h3>
-        {{ if .Track }}<p class="rebrand-committee-card__track">{{ msg "committee.track" }} · {{ .Track }}</p>{{ end }}
+        {{ if .Tracks }}<p class="rebrand-committee-card__track">{{ range $i,$t:=.Tracks }}{{ if $i }} · {{ end }}<a href="{{ $t.URL }}">{{ $t.Name }}</a>{{ end }}</p>{{ else if .Track }}<p class="rebrand-committee-card__track">{{ msg "committee.track" }} · {{ .Track }}</p>{{ end }}
         {{ if .Organizations }}<span class="rebrand-committee-card__affiliations">{{ range $i, $org := .Organizations }}{{ if $i }} · {{ end }}{{ $org.Name }}{{ end }}</span>{{ else if $s.Company }}<span class="rebrand-committee-card__affiliations">{{ $s.Company }}</span>{{ end }}
       </div>
     </article>

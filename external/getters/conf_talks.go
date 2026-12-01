@@ -57,6 +57,7 @@ func talkFromConfTalk(ctx *config.AppContext, ct *types.ConfTalk, proposal *type
 		talk.TimeDesc = talk.Sched.Desc()
 	}
 	if proposal != nil {
+		talk.Track = proposal.Track
 		talk.Name = proposal.Title
 		talk.Description = proposal.Description
 		talk.Type = proposal.TalkType
@@ -497,6 +498,9 @@ func queryConfTalksPostgres(ctx *config.AppContext, where string, args []interfa
 		}
 		ct.Conf = confByID[confID]
 		ct.Proposal = proposalMap[proposalID]
+		if ct.Proposal != nil {
+			ct.Track = ct.Proposal.Track
+		}
 		if scheduledStart.Valid {
 			start := confTalkTimeInConference(scheduledStart.Time, ct.Conf)
 			ct.Sched = &types.Times{Start: start}

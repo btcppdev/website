@@ -122,7 +122,7 @@ func TestAttachRecordingTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tm, err := template.New("edit").Funcs(template.FuncMap{"safeURL": func(s string) string { return s }, "speakerPhoto": func(s string) string { return s }, "dict": func(...any) map[string]any { return nil }}).Parse(string(raw) + `{{define "header"}}{{end}}{{define "mainnav"}}{{end}}{{define "admin_favicon"}}{{end}}{{define "admin_speakerconf_details"}}{{end}}`)
+	tm, err := template.New("edit").Funcs(template.FuncMap{"safeURL": func(s string) string { return s }, "speakerPhoto": func(s string) string { return s }, "dict": func(...any) map[string]any { return nil }}).Parse(string(raw) + `{{define "header"}}{{end}}{{define "mainnav"}}{{end}}{{define "admin_favicon"}}{{end}}{{define "admin_speakerconf_details"}}{{end}}{{define "event_track_select"}}{{end}}`)
 	if err != nil {
 		t.Fatal(err)
 	}

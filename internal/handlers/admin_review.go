@@ -177,6 +177,8 @@ func ReviewProposals(w http.ResponseWriter, r *http.Request, ctx *config.AppCont
 		FlashMessage: r.URL.Query().Get("flash"),
 		Year:         helpers.CurrentYear(),
 	}
+	page.Tracks, _ = getters.ListEventTracks(ctx, conf.Ref)
+	page.TrackCSRF, _ = ensureAuthMethodsCSRF(ctx, r)
 	if current != nil {
 		page.Current = current
 		page.Speakers = resolveProposalSpeakers(current, ctx)

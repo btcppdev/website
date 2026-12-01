@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head>
+{{ template "rebrand_header" . }}
+{{ if .Track }}{{ template "site_seo" (dict "Title" (printf "%s · %s · bitcoin++" .Track.Name .Conf.Desc) "Description" .Track.Description "Path" .Track.URL "Image" (printf "%s" (confImage .Conf.Tag "leading"))) }}{{ else }}{{ template "site_seo" (dict "Title" (printf "Tracks · %s · bitcoin++" .Conf.Desc) "Description" "Sessions, challenges, and the people building bitcoin." "Path" (printf "/%s/tracks" .Conf.Tag) "Image" (printf "%s" (confImage .Conf.Tag "leading"))) }}{{ end }}
+</head><body class="btcpp-redesign btcpp-rebrand-page">{{ template "generic_conf_nav" .Conf }}<main class="rebrand-page event-track-page">
+<a class="event-track-back" href="/{{ .Conf.Tag }}">← {{ .Conf.Desc }}</a>
+{{ if .Track }}
+{{ $art := .Track.Artwork }}
+<header class="event-track-hero{{ if $art }} event-track-hero--illustrated{{ end }}" style="--track-color:{{ .Track.Color }}">
+  {{ if $art }}
+  <div class="event-track-hero__banner" style="background-color:{{ $art.Background }};--track-art-ink:{{ $art.Ink }}">
+    <div><p>{{ .Conf.DateDesc }} · {{ .Conf.Location }}</p><h1>{{ .Track.Name }}</h1></div>
+    <img src="{{ $art.URL }}" alt="" width="224" height="224">
+  </div>
+  <div><p class="event-track-description">{{ .Track.Description }}</p></div>
+  {{ else }}
+  <div><p>{{ .Conf.DateDesc }} · {{ .Conf.Location }}</p><h1>{{ .Track.Name }}</h1><p class="event-track-description">{{ .Track.Description }}</p></div>
+  {{ end }}
+  <aside>{{ template "event_track_sponsor" .Track }}{{ if .Track.OpenForSponsor }}<p>Put your organization alongside the developers moving this field forward.</p>{{ end }}</aside>
+</header>
+{{ if .Committee }}<section class="event-track-section"><h2>Steering committee</h2><div class="event-track-people">{{ range .Committee }}<article>{{ if .ProfileURL }}<a href="{{ .ProfileURL }}">{{ end }}<img src="{{ if .Speaker.Photo }}{{ speakerPhoto .Speaker.Photo }}{{ else }}/static/img/ninja_default.jpeg{{ end }}" alt="{{ .Speaker.Name }}" loading="lazy">{{ if .ProfileURL }}</a>{{ end }}<div><h3>{{ .Speaker.Name }}</h3>{{ $member:=.MemberID }}{{ range $.Track.Members }}{{ if and (eq .MemberID $member) .Lead }}<p>Track lead</p>{{ end }}{{ end }}{{ if .Organizations }}{{ range .Organizations }}<span class="event-track-affiliation">{{ if or .LogoLight .LogoDark }}<img src="{{ if .LogoLight }}{{ .LogoLight }}{{ else }}{{ .LogoDark }}{{ end }}" alt="">{{ end }}{{ .Name }}</span>{{ end }}{{ else }}<p>{{ .Speaker.Company }}</p>{{ end }}</div></article>{{ end }}</div></section>{{ end }}
+<section class="event-track-section">
+  <h2>Sessions</h2>
+  <div class="event-track-sessions">
+    {{ range .Sessions }}
+    <article class="event-track-session">
+      <img class="event-track-session__art" src="{{ if .Clipart }}{{ talkClipart .Clipart }}{{ else }}{{ confImage $.Conf.Tag "leading" }}{{ end }}" alt="" width="160" height="120" loading="lazy">
+      <div class="event-track-session__copy">{{ if .Sched }}<p>{{ .Sched.Desc }} · {{ .VenueName }}</p>{{ end }}<h3><a href="{{ if .RecordingID }}/watch/{{ .RecordingID }}{{ else }}/{{ $.Conf.Tag }}/agenda#{{ .AnchorTag }}{{ end }}">{{ .Name }} →</a></h3><p>{{ range $i,$s:=.Speakers }}{{ if $i }}, {{ end }}{{ $s.Name }}{{ end }}</p></div></article>{{ else }}<p>Sessions will be announced here.</p>{{ end }}</div></section>
+<section class="event-track-section"><h2>Hackathon challenges</h2><div class="event-track-sessions">{{ range .Challenges }}<article><h3><a href="/{{ $.Conf.Tag }}/hackathon/awards/{{ .PublicSlug }}">{{ .Title }} →</a></h3></article>{{ else }}<p>Challenges will be announced here.</p>{{ end }}</div></section>
+<nav class="event-track-other" aria-label="Other tracks">{{ range .Tracks }}{{ template "event_track_badge" . }}{{ end }}</nav>
+{{ else }}{{ template "event_track_overview" .Tracks }}{{ if not .Tracks }}<h1>Tracks</h1><p>Tracks will be announced here.</p>{{ end }}{{ end }}
+</main>{{ template "generic_conf_footer" . }}</body></html>
