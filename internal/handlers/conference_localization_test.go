@@ -24,7 +24,7 @@ func TestLocalizedConferenceRendering(t *testing.T) {
 		t.Fatal(err)
 	}
 	conf := &types.Conf{Tag: "seoul", Desc: "bitcoin++ Seoul, privacy edition", Location: "Seoul, South Korea", Tagline: "goes dark", StartDate: time.Date(2026, 11, 5, 10, 0, 0, 0, loc), DateDesc: "Nov 5 - 6, 2026", Venue: "Community House -- Masil", ShowHackathon: true, TZ: loc}
-	page := &ConfPage{Conf: conf, Tix: &types.ConfTicket{ID: "seoul-pass", Currency: "USD", Symbol: "$", BasePrice: 389, Local: 121}, TixLeft: 30, Year: 2026}
+	page := &ConfPage{Conf: conf, FeaturedSpeakers: []*types.Speaker{{Name: "Example speaker"}}, Tix: &types.ConfTicket{ID: "seoul-pass", Currency: "USD", Symbol: "$", BasePrice: 389, Local: 121}, TixLeft: 30, Year: 2026}
 	for _, language := range []string{"ko", "en", "ko"} {
 		req := mux.SetURLVars(httptest.NewRequest("GET", "/"+language+"/seoul", nil), map[string]string{"locale": language})
 		w := httptest.NewRecorder()

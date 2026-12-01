@@ -1,6 +1,7 @@
 {{ define "generic_conf_page" }}
 {{ $p := .Page }}
 {{ $conf := $p.Conf }}
+{{ $hasVenue := conferenceHasVenue $conf }}
 {{ $heroTitle := .HeroTitle }}{{ if not $heroTitle }}{{ $heroTitle = $conf.HeroTitle }}{{ end }}{{ if not $heroTitle }}{{ $heroTitle = printf "<span class=\"font-bitcoin\">bitcoin++</span> %s" $conf.Tagline }}{{ end }}
 {{ $aboutTitle := .AboutTitle }}{{ if not $aboutTitle }}{{ $aboutTitle = $conf.AboutTitle }}{{ end }}{{ if not $aboutTitle }}{{ $aboutTitle = $conf.Tagline }}{{ end }}
 {{ $aboutBody1 := .AboutBody1 }}{{ if not $aboutBody1 }}{{ $aboutBody1 = $conf.AboutBody }}{{ end }}{{ if not $aboutBody1 }}{{ $aboutBody1 = $conf.OGFlavor }}{{ end }}
@@ -22,7 +23,7 @@
     <link rel="apple-touch-icon" href="/static/favicon/apple-touch-icon.png">
   </head>
   <body class="btcpp-redesign btcpp-rebrand-page">
-    {{ template "generic_conf_nav" $conf }}
+    {{ template "site_header" (dict "Conference" $conf "ConferencePage" $p) }}
 
     <main class="rebrand-page rebrand-page--conference">
       {{ template "conference_language_switch" $conf }}
@@ -35,9 +36,11 @@
             <p class="rebrand-hero__deck">{{ $conf.OGFlavor }}</p>
             <div class="rebrand-hero__cta-row">
               {{ template "conf_countdown" $conf }}
+              {{ if $p.HasSpeakers }}
               <div class="rebrand-actions">
                 <a href="/{{ $conf.Tag }}/speakers" class="rebrand-button is-secondary is-on-dark">{{ msg "speakers.see" }}</a>
               </div>
+              {{ end }}
             </div>
           </div>
         </div>
@@ -61,7 +64,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
               <div>
                 <strong>{{ $conf.Location }}</strong>
-                {{ if $conf.Venue }}<a href="#venue">{{ $conf.Venue }} ↗</a>{{ end }}
+                {{ if $hasVenue }}<a href="#venue">{{ $conf.Venue }} ↗</a>{{ end }}
                 {{ if $firstInfo }}{{ if $firstInfo.Venues }}<span>{{ len $firstInfo.Venues }} {{ msg "venue.rooms" }}</span>{{ end }}{{ end }}
               </div>
             </li>
@@ -116,6 +119,7 @@
 
       {{ template "conf_hackathon_section" $p }}
 
+      {{ if $p.HasSpeakers }}
       <section id="speakers" class="rebrand-section">
         <h2>{{ $speakersTitle }}</h2>
         <div class="rebrand-body-copy">{{ ishtml $speakersBody }}</div>
@@ -140,12 +144,14 @@
         {{ end }}
         {{ end }}
       </section>
+      {{ end }}
 
       {{ template "generic_conf_committee" $p }}
 
       {{ template "generic_conf_agenda" $p }}
       {{ template "event_track_overview" $p.Tracks }}
 
+      {{ if $hasVenue }}
       <section id="venue" class="rebrand-venue">
         <div class="rebrand-venue__intro">
           <div>
@@ -169,6 +175,7 @@
         </div>
         {{ end }}
       </section>
+      {{ end }}
 
       {{ template "generic_conf_hotels" (dict "Page" $p "HotelsIntro" $hotelsIntro) }}
 
@@ -275,13 +282,16 @@
 
 {{ define "generic_conf_hotels" }}
 {{ $p := .Page }}
-{{ if $p.Hotels }}
-<section class="redesign-section is-white">
+{{ $hotels := $p.VisibleHotels }}
+{{ if $hotels }}
+<section id="hotels" class="redesign-section is-white">
   <div class="redesign-container">
     <h2 class="redesign-heading">{{ msg "hotels.title" }}</h2>
+    {{ if or .HotelsIntro (conferenceHasVenue $p.Conf) }}
     <p class="redesign-copy">{{ if .HotelsIntro }}{{ .HotelsIntro }}{{ else }}{{ msg "hotels.default_intro" (dict "Venue" $p.Conf.Venue "Location" $p.Conf.Location) }}{{ end }}</p>
+    {{ end }}
     <div class="event-redesign-hotels">
-      {{ range limitHotels $p.Hotels 3 }}
+      {{ range $hotels }}
         {{ if .Img }}
         <a href="{{ .URL }}" target="_blank" rel="noreferrer" class="event-redesign-hotel">
           <img src="{{ spacesURL .Img }}" alt="{{ .Name }}">
@@ -584,7 +594,7 @@
           {{ if $conf.HasAgenda }}
           <a href="/{{ $conf.Tag }}/agenda" class="redesign-button is-outline">{{ msg "agenda.browse" }}</a>
           {{ end }}
-          <a href="/{{ $conf.Tag }}/speakers" class="redesign-button is-outline">{{ msg "speakers.browse" }}</a>
+          {{ if $p.HasSpeakers }}<a href="/{{ $conf.Tag }}/speakers" class="redesign-button is-outline">{{ msg "speakers.browse" }}</a>{{ end }}
         </div>
       </article>
     {{ end }}

@@ -21,7 +21,7 @@ func TestConferenceLiveNavigation(t *testing.T) {
 	}
 	now := time.Now()
 	stale := now.Add(-3 * time.Minute)
-	original := &types.Conf{Tag: "berlin26", Desc: "Berlin"}
+	original := &types.Conf{Tag: "berlin26", Desc: "Berlin", Venue: "Berlin venue"}
 	conf := hackathonNavConference(original, []*types.Talk{{Status: StatusScheduled, Sched: &types.Times{Start: now}}}, true)
 	for _, tc := range []struct {
 		name      string

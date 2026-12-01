@@ -211,6 +211,7 @@ func loadTemplates(ctx *config.AppContext) error {
 			return template.URL(artwork.Resolve(conferenceForArtwork(ctx, tag), base).AVIF)
 		},
 		"confVenueImages":         confVenueImages,
+		"conferenceHasVenue":      conferenceHasVenue,
 		"archiveTalks":            archiveTalks,
 		"archiveResourcesAllowed": archiveResourcesAllowed,
 		"avifSibling": func(s string) string {

@@ -102,7 +102,11 @@
     <strong>{{ if $conf.Desc }}{{ $conf.Desc }}{{ else }}{{ $conf.Tag }}{{ end }}</strong>
   </a>
   <div class="site-conf-nav__links">
-    {{ template "conference_nav_links" $conf }}
+    {{ if .ConferencePage }}
+      {{ template "conference_section_nav_links" (dict "Conference" $conf "ShowSpeakers" .ConferencePage.HasSpeakers) }}
+    {{ else }}
+      {{ template "conference_nav_links" $conf }}
+    {{ end }}
   </div>
   {{ end }}
 </nav>
@@ -256,16 +260,23 @@
 {{ end }}
 
 {{ define "conference_nav_links" }}
+  {{ template "conference_section_nav_links" (dict "Conference" . "ShowSpeakers" true) }}
+{{ end }}
+
+{{ define "conference_section_nav_links" }}
+  {{ $showSpeakers := .ShowSpeakers }}
+  {{ with .Conference }}
   <a href="{{ localeURL (printf "/%s#about" .Tag) }}">{{ msg "nav.about" }}</a>
   {{ if conferenceIsLive . }}<a href="/{{ .Tag }}/live">{{ msg "nav.live" }}</a>{{ end }}
   <a href="{{ localeURL (printf "/%s#dates" .Tag) }}">{{ msg "nav.dates" }}</a>
   {{ if .ShowHackathon }}<a href="{{ localeURL (printf "/%s#hackathon" .Tag) }}">{{ msg "nav.hackathon" }}</a>{{ end }}
-  <a href="{{ localeURL (printf "/%s#speakers" .Tag) }}">{{ msg "nav.speakers" }}</a>
+  {{ if $showSpeakers }}<a href="{{ localeURL (printf "/%s#speakers" .Tag) }}">{{ msg "nav.speakers" }}</a>{{ end }}
   {{ if .HasSchedule }}<a href="{{ localeURL (printf "/%s#schedule" .Tag) }}">{{ msg "nav.schedule" }}</a>{{ end }}
   {{ if .HasAgenda }}<a href="{{ localeURL (printf "/%s#agenda" .Tag) }}">{{ msg "nav.agenda" }}</a>{{ end }}
-  <a href="{{ localeURL (printf "/%s#venue" .Tag) }}">{{ msg "nav.venue" }}</a>
+  {{ if conferenceHasVenue . }}<a href="{{ localeURL (printf "/%s#venue" .Tag) }}">{{ msg "nav.venue" }}</a>{{ end }}
   <a href="{{ localeURL (printf "/%s#satellites" .Tag) }}">{{ msg "nav.satellites" }}</a>
   <a href="{{ localeURL (printf "/%s#sponsors" .Tag) }}">{{ msg "nav.sponsors" }}</a>
+  {{ end }}
 {{ end }}
 
 {{ define "hackathon_nav_links" }}
