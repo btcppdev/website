@@ -1,12 +1,44 @@
-<!DOCTYPE html><html lang="en"><head><title>{{ .Plan.Name }} checkout · bitcoin++</title>{{ template "dashboard_workspace_head" . }}<link rel="stylesheet" href="/static/css/season-passes.css?v=20261125b"></head><body class="btcpp-dashboard-page dashboard-workspace">{{ template "mainnav" . }}<main class="dw-shell dw-editor">
-<a class="dw-back" href="/passes">← Season passes</a><h1>{{ if .Pass }}Upgrade to {{ end }}<em>{{ .Plan.Name }}.</em></h1><p>2027 season · {{ .Plan.Tickets }} included event tickets</p>
-{{ if .Error }}<p class="dw-notice is-error" role="alert">{{ .Error }}</p>{{ end }}
-<ul class="sp-included">{{ range .Plan.BenefitLabels }}<li>{{ . }}</li>{{ end }}</ul>
-<form method="post" action="/passes/checkout" class="sp-form"><input type="hidden" name="csrf" value="{{ .CSRF }}"><input type="hidden" name="request_key" value="{{ .RequestKey }}"><input type="hidden" name="catalog_id" value="{{ .CatalogID }}"><input type="hidden" name="tier" value="{{ .Plan.Key }}">
-<p>Your pass will be added to <strong>{{ .Email }}</strong>.</p>
-<fieldset><legend>Pay with</legend><label class="sp-payment"><input type="radio" name="provider" value="opennode" {{ if .CanBitcoin }}checked{{ else }}disabled{{ end }}><span>Bitcoin</span><strong>{{ .BitcoinPrice }}</strong></label><label class="sp-payment"><input type="radio" name="provider" value="stripe" {{ if not .CanStripe }}disabled{{ else if not .CanBitcoin }}checked{{ end }}><span>Card <small>Includes 5% surcharge</small></span><strong>{{ .CardPrice }}</strong></label></fieldset>
-{{ if and (not .CanStripe) (not .CanBitcoin) }}<p class="dw-notice">Payment providers are not configured on this local site.</p>{{ end }}
-<p class="dw-muted">All sales final. Redeem before sellout and at least 48 hours before first doors. Merch and canvases are event pickup only.</p>
-<label class="sp-check"><input type="checkbox" name="terms" value="accepted" required><span>I agree to the <a href="/passes/terms" target="_blank" rel="noopener">season-pass terms</a>.</span></label>
-<button type="submit" class="ui-button" {{ if and (not .CanStripe) (not .CanBitcoin) }}disabled{{ end }}>Continue to payment →</button>
-</form></main>{{ template "footer" . }}</body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head><title>{{ .Plan.Name }} checkout · bitcoin++</title>{{ template "checkout_header" . }}<link rel="stylesheet" href="/static/css/checkout-restoration.css?v=20261201b"><script src="/static/js/season-checkout.js?v=20261201b" defer></script></head>
+<body class="btcpp-checkout-page checkout-restored">
+{{ template "mainnav" . }}
+<main class="checkout-shell">
+  <aside class="checkout-hero season-checkout-art">
+    <picture><img src="{{ .CheckoutImage }}" alt=""></picture><div class="checkout-hero__shade"></div>
+    <div class="checkout-hero__content"><div><h1>A year of<br>bitcoin++.</h1><p>2027 · Five destinations. Your choice.</p></div></div>
+  </aside>
+  <section class="checkout-panel">
+    <nav class="checkout-steps" aria-label="Checkout progress"><span class="is-active"><b>01</b> Details</span><span><b>02</b> Payment</span><span><b>03</b> Confirmed</span></nav>
+    <form method="post" action="/passes/checkout" class="checkout-form season-checkout-form">
+      <div class="checkout-copy"><h2>{{ if .Pass }}More for your season.{{ else }}Your season starts here.{{ end }}</h2></div>
+      {{ if .Error }}<p class="season-checkout-error" role="alert">{{ .Error }}</p>{{ end }}
+      <input type="hidden" name="csrf" value="{{ .CSRF }}"><input type="hidden" name="request_key" value="{{ .RequestKey }}"><input type="hidden" name="catalog_id" value="{{ .CatalogID }}"><input type="hidden" name="tier" value="{{ .Plan.Key }}">
+      {{ if .CheckoutEvent }}<input type="hidden" name="event" value="{{ .CheckoutEvent.Tag }}">{{ end }}
+      <div class="checkout-field checkout-delivery"><span>Pass for</span><strong>{{ .Email }}</strong></div>
+      <div class="season-checkout-selection"><div><strong>{{ .Plan.Name }} · 2027</strong><span>{{ .Plan.Tickets }} tickets for the 2027 season{{ if .Plan.GuestTickets }} · +1 Passes{{ end }}</span></div><strong>{{ .BitcoinPrice }}</strong></div>
+      <div class="season-checkout-switch"><a href="/passes" data-season-open="season-pass-picker">Change pass →</a>{{ if .CheckoutEvent }}<a href="/{{ .CheckoutEvent.Tag }}/checkout" data-season-return>Keep event tickets →</a>{{ else }}<a href="/passes">Back to season passes →</a>{{ end }}</div>
+      {{ if .Pass }}<p class="season-checkout-note">Includes credit for your {{ .Pass.Plan.Name }} pass.</p>{{ end }}
+      <details class="season-checkout-benefits"><summary>Included with {{ .Plan.Name }}</summary><ul>{{ range .Plan.BenefitLabels }}<li>{{ . }}</li>{{ end }}</ul></details>
+      {{ with .NextCheckoutOffer }}<aside class="season-checkout-upsell"><h3>Make it {{ .Name }}.</h3><p>{{ .Tickets }} event tickets{{ range $i, $benefit := .Benefits }}{{ if lt $i 2 }} · {{ $benefit }}{{ end }}{{ end }}{{ if .AntarcticaCallout }} · 3% off Antarctica bunks{{ end }}.</p><a href="{{ $.CheckoutHref .Key }}">Choose {{ .Name }} · +{{ .Difference }} USD →</a></aside>{{ end }}
+      {{ if .CheckoutEvent }}<p class="season-checkout-note">Choose events for your pass tickets after purchase. This purchase does not book your {{ .CheckoutEvent.Desc }} ticket.</p>{{ end }}
+      <fieldset class="checkout-methods season-payment-methods"><legend>Pay with</legend>
+        <label><input type="radio" name="provider" value="opennode" data-season-total="{{ .BitcoinPrice }}" {{ if .CanBitcoin }}checked{{ else }}disabled{{ end }}><span><strong>Bitcoin</strong><small>{{ .BitcoinPrice }}</small></span></label>
+        <label><input type="radio" name="provider" value="stripe" data-season-total="{{ .CardPrice }}" {{ if not .CanStripe }}disabled{{ else if not .CanBitcoin }}checked{{ end }}><span><strong>Card</strong><small>{{ .CardPrice }} · Includes 5% surcharge</small></span></label>
+      </fieldset>
+      {{ if and (not .CanStripe) (not .CanBitcoin) }}<p class="season-checkout-note">Payments are currently unavailable.</p>{{ end }}
+      <details class="season-checkout-terms"><summary>Season pass terms</summary><p>All sales final. Redeem before sellout and at least 48 hours before first doors. Merch and canvases are event pickup only. Antarctica admission is excluded. Subscriptions run for 2027; existing subscribers receive no additional benefit.</p><a href="/passes/terms" target="_blank" rel="noopener">Full terms →</a></details>
+      <label class="season-checkout-consent"><input type="checkbox" name="terms" value="accepted" required><span>I agree to the season-pass terms.</span></label>
+      <div class="season-checkout-total"><span>{{ if .Pass }}Upgrade total{{ else }}Total{{ end }} USD</span><strong data-season-payment-total>{{ if and (not .CanBitcoin) .CanStripe }}{{ .CardPrice }}{{ else }}{{ .BitcoinPrice }}{{ end }}</strong></div>
+      <button type="submit" class="season-primary" {{ if and (not .CanStripe) (not .CanBitcoin) }}disabled{{ end }}>Continue to payment <span aria-hidden="true">→</span></button>
+    </form>
+    <footer class="checkout-footer"><span>bitcoin++ 🏆🧡🧑‍💻</span></footer>
+  </section>
+</main>
+<dialog id="season-pass-picker" class="season-picker" aria-labelledby="season-picker-heading">
+<button type="button" class="season-picker-close" data-season-close aria-label="Close pass picker">×</button>
+<h2 id="season-picker-heading">Find your season.</h2><p>Choose your events after purchase.</p>
+{{ range .CheckoutChoices }}<div class="season-picker-option"><div><h3>{{ .Name }}</h3><p>{{ .Tickets }} tickets for the 2027 season{{ if .GuestTickets }} · +1 Passes{{ end }}</p><strong>{{ if $.Pass }}+{{ end }}{{ .Price }} USD</strong></div><a class="season-picker-link" href="{{ $.CheckoutHref .Key }}">Choose {{ .Name }} →</a></div>{{ end }}
+<button type="button" class="season-picker-cancel" data-season-close>Keep {{ .Plan.Name }} →</button>
+</dialog>
+</body></html>

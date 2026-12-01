@@ -3,8 +3,11 @@
   <head>
     <title>bitcoin++ | {{ msg "checkout.title" }}</title>
     {{ block "checkout_header" . }}{{ end }}
+    <link rel="stylesheet" href="/static/css/checkout-restoration.css?v=20261201b">
   </head>
-  <body class="btcpp-checkout-page">
+  <body class="btcpp-checkout-page checkout-restored">
+    {{ template "mainnav" . }}
+    {{ $seasonOffers := .SeasonOffers }}
     <main class="checkout-shell">
       <aside class="checkout-hero">
         <picture>
@@ -13,7 +16,6 @@
         </picture>
         <div class="checkout-hero__shade"></div>
         <div class="checkout-hero__content">
-          <a href="{{ localeURL (printf "/%s" .Conf.Tag) }}" class="checkout-brand"><img src="/static/img/logo_blk.svg" alt="bitcoin++"></a>
           <div>
             <h1>{{ eventText .Conf.Tag .Conf.Desc }}</h1>
             <p>{{ eventText .Conf.Tag .Conf.DateDesc }}</p>
@@ -100,6 +102,16 @@
             <span>{{ if .SponsorCheckout }}{{ msg "checkout.sponsored_passes" }}{{ else }}{{ msg "checkout.tickets" }}{{ end }}</span>
             <input type="number" name="Count" value="{{ .Count }}" min="1" max="8" required>
           </label>
+          {{ end }}
+
+          {{ if .HasSeasonPass }}
+          <aside class="season-checkout-upsell"><h3>Your season is ready.</h3><p>Use an available season ticket for this event.</p><a href="/dashboard/passes#season-tickets">Open your season tickets →</a></aside>
+          {{ else if and (eq .Conf.StartDate.Year 2027) (ne .Conf.Tag "antarctica") (not .SponsorCheckout) $seasonOffers }}
+          <aside class="season-checkout-upsell">
+            <h3>Make it a year of bitcoin++.</h3>
+            {{ with index $seasonOffers 0 }}<p>{{ .Tickets }} event tickets{{ if .Insider }} + bitcoin++ Insider Edition{{ end }}{{ if .Alerts }} + a bitcoin++ alerts 50-bundle{{ end }}.</p>
+            <a href="/passes" data-season-open="season-pass-picker">Explore passes from {{ .PriceText }} →</a>{{ end }}
+          </aside>
           {{ end }}
 
           <fieldset class="checkout-offers">
@@ -211,13 +223,22 @@
           </section>
           {{ end }}
         </form>
-        {{ if and (eq .Conf.StartDate.Year 2027) (not .SponsorCheckout) (seasonPassSalesAvailable) }}<p class="checkout-season-pass-link"><a href="/passes">Coming to more events? Explore season passes →</a></p>{{ end }}
+
 
         <footer class="checkout-footer">
           <span>bitcoin++ 🏆🧡🧑‍💻</span>
         </footer>
       </section>
     </main>
+    {{ if and (eq .Conf.StartDate.Year 2027) (ne .Conf.Tag "antarctica") (not .SponsorCheckout) $seasonOffers }}
+    <dialog id="season-pass-picker" class="season-picker" aria-labelledby="season-picker-heading">
+      <button type="button" class="season-picker-close" data-season-close aria-label="Close pass picker">×</button>
+      <h2 id="season-picker-heading">Find your season.</h2><p>Choose events for your pass tickets after purchase.</p>
+      {{ range $seasonOffers }}<div class="season-picker-option"><div><h3>{{ .Name }}</h3><p>{{ .Tickets }} tickets for the 2027 season{{ if .GuestTickets }} · +1 Passes{{ end }}</p><strong>{{ .PriceText }} USD</strong></div><a class="season-picker-link" href="/passes/checkout?tier={{ .Key }}&amp;event={{ $.Conf.Tag }}" data-season-choose>Choose {{ .Name }} →</a></div>{{ end }}
+      <button type="button" class="season-picker-cancel" data-season-close>Keep my event tickets →</button>
+    </dialog>
+    {{ end }}
+    <script src="/static/js/season-checkout.js?v=20261201b" defer></script>
     <script type="application/json" id="checkout-messages">{{ checkoutMessages }}</script>
     <script src="/static/js/ticket-checkout.js?v=20261121-sentence-case" defer></script>
   </body>

@@ -504,6 +504,9 @@ func loadTemplates(ctx *config.AppContext) error {
 		"agendaSessionHeight":      agendaSessionHeight,
 		"agendaHourMarks":          agendaHourMarks,
 		"seasonPassSalesAvailable": func() bool { return getters.SeasonPassSalesAvailable(ctx) },
+		"seasonPassArtwork":        func() []seasonPassDestination { return seasonWalletArtwork(ctx) },
+		"seasonTicketDots":         seasonTicketDots,
+		"seasonPassUpgrades":       func(pass *getters.SeasonPass) []SeasonUpgrade { return seasonPresentationUpgrades(ctx, pass) },
 		"navConfs": func() NavConfList {
 			return buildNavConfList(ctx)
 		},

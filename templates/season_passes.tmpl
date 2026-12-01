@@ -1,37 +1,111 @@
-<!DOCTYPE html><html lang="en"><head>{{ template "site_seo" (dict "Title" "2027 season passes · bitcoin++" "Description" "Five events. One bitcoin++ season. Choose Seasonal, All-Season or Patron for event tickets, Insider Edition and more." "Path" "/passes" "Image" .SocialCardURL "ImageType" "image/jpeg" "ImageWidth" 1200 "ImageHeight" 630) }}{{ template "dashboard_workspace_head" . }}<link rel="stylesheet" href="/static/css/season-passes.css?v=20261125b"></head>
-<body class="btcpp-dashboard-page dashboard-workspace">{{ template "mainnav" . }}<main class="dw-shell sp-landing">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+{{ template "site_seo" (dict "Title" "2027 season passes · bitcoin++" "Description" "Five events. One bitcoin++ season. Choose Seasonal, All-Season or Patron for event tickets, Insider Edition and more." "Path" "/passes" "Image" .SocialCardURL "ImageType" "image/jpeg" "ImageWidth" 1200 "ImageHeight" 630) }}
+{{ template "dashboard_workspace_head" . }}
+<link rel="stylesheet" href="/static/css/season-pass-landing.css?v=20261130a">
+</head>
+<body class="btcpp-dashboard-page dashboard-workspace">
+{{ template "mainnav" . }}
+<main class="dw-shell sp-landing">
+{{ $landing := .Landing }}
 {{ if .Preview }}<p class="dw-notice">Draft preview · Not published. <a href="/admin/season-passes">Back to editing →</a></p>{{ end }}
-<header class="sp-intro"><h1>A year at the <em>frontier.</em></h1><p>Five events. One bitcoin++ season.</p></header>
-{{ if .Pass }}<p class="dw-notice">You have the {{ .Pass.Plan.Name }} pass. <a href="/dashboard/passes">Manage your tickets →</a></p>{{ end }}
-{{ if .Offers }}<div class="sp-comparison"><table><caption class="sr-only">2027 season pass tiers and benefits</caption><thead><tr><th scope="col">Your 2027 season</th>{{ range .Offers }}<th scope="col"><h2>{{ .Name }}</h2><strong class="sp-price">${{ .PriceDollars }}</strong><span class="sp-value">Est. value ${{ .ValueDollars "total" }}</span>{{ if $.Preview }}<span class="dw-muted">{{ if .Paused }}Sales paused{{ else }}Available to purchase{{ end }}</span>{{ else if .Paused }}<span class="dw-muted">Sales paused</span>{{ else }}<a class="ui-button" href="/passes/checkout?tier={{ .Key }}">Choose {{ .Name }} →</a>{{ end }}</th>{{ end }}</tr></thead>
+<header class="hero-heading">
+  <div class="intro"><h1>Your year.<br>Your <em>people.</em></h1><p>A season of bitcoin++. Go to more events, bring your people, or do both.</p></div>
+  <div class="year-seal">2027<small>Season passes</small></div>
+</header>
+<section class="art-strip" aria-label="2027 season destinations" tabindex="0">
+{{ range .Destinations }}<figure class="art-tile"><img src="{{ .Image }}" alt="" width="400" height="400"><figcaption class="art-caption"><strong>{{ .Name }}</strong><span>{{ .City }} · {{ .Dates }}</span></figcaption></figure>{{ end }}
+</section>
+{{ if .Pass }}<p class="dw-notice pass-owned">You have the {{ .Pass.Plan.Name }} pass. <a href="/dashboard/passes">Manage your tickets →</a></p>{{ end }}
+{{ if $landing.Cards }}
+<section class="pass-grid" aria-label="Choose your season pass">
+{{ range $landing.Cards }}
+<article class="pass-card {{ .Key }}" id="pass-{{ .Key }}">
+  <div class="card-top"><h2>{{ .Name }}</h2><span>2027</span></div>
+  <div class="pass-price">{{ .PriceText }}<span>USD</span></div>
+  <div class="pass-ticket-count">{{ .Tickets }} {{ if eq .Tickets 1 }}ticket{{ else }}tickets{{ end }}{{ if .GuestTickets }} <span>· +1 Passes</span>{{ end }}</div>
+  <p class="pass-description">{{ .Description }}</p>
+  <div class="included-label">{{ if .PreviousName }}Everything in {{ .PreviousName }}, plus{{ else }}Included with your pass{{ end }}</div>
+  <ul class="benefits">{{ range .Benefits }}<li>{{ . }}</li>{{ end }}</ul>
+  {{ if .AntarcticaCallout }}<div class="perk"><span class="spark" aria-hidden="true">✳</span><div><strong>3% off Antarctica bunks</strong><small>Separate booking</small></div></div>{{ end }}
+  <div class="card-purchase">
+    {{ if $.Preview }}<span class="sales-state">{{ if .Paused }}Sales paused{{ else }}Available to purchase{{ end }}</span>
+    {{ else if .Paused }}<span class="sales-state">Sales paused</span>
+    {{ else }}<a class="ui-button" href="/passes/checkout?tier={{ .Key }}">Choose {{ .Name }} <span aria-hidden="true">→</span></a>{{ end }}
+  </div>
+</article>
+{{ end }}
+</section>
+<div class="rules"><span>Bring several people to one event. Transfers keep the booked event.</span><span>USD · Card adds 5% · All sales final</span></div>
+<details class="pass-terms"><summary>Season pass terms</summary><ul>
+  <li>Book before sellout and at least 48 hours before first doors. No tickets are held for pass holders.</li>
+  <li>Merch and canvases are event pickup only. Nothing is mailed.</li>
+  <li>Subscriptions run January 1–December 31, 2027. Existing subscribers receive no additional benefit.</li>
+  <li>Antarctica admission is excluded. Discounts do not stack.</li>
+</ul><a href="/passes/terms">Full pass terms →</a></details>
+{{ if $landing.ShowUpgrades }}
+<section class="upgrade-chart" aria-labelledby="upgrade-heading">
+  <div class="upgrade-heading"><h2 id="upgrade-heading">A little more <em>bitcoin++.</em></h2><span>Pay the difference when you upgrade.</span></div>
+  <div class="upgrade-path">
+  {{ range $i, $card := $landing.Cards }}
+    {{ if eq $i 0 }}<div class="upgrade-start"><span>{{ .Name }}</span><strong>{{ .PriceText }}</strong><small>{{ .Tickets }} tickets + the essentials</small></div>
+    {{ else }}<div class="upgrade-step"><div class="upgrade-difference"><span>+{{ .Difference }}</span><span aria-hidden="true">→</span></div><h3>{{ .Name }}</h3><strong>{{ .PriceText }}</strong><p>From {{ .PreviousName }} to {{ .Tickets }} event tickets{{ if .GuestTickets }} and {{ .GuestTickets }} +1 Passes{{ end }}, with more included.</p><a class="text-link" href="#pass-{{ .Key }}">Explore {{ .Name }} →</a></div>{{ end }}
+  {{ end }}
+  </div>
+</section>
+{{ end }}
+<section class="comparison-section" aria-labelledby="compare-heading">
+<h2 id="compare-heading">Compare the passes.</h2>
+<div class="comparison-scroll" role="region" aria-label="Pass benefits comparison" tabindex="0"><table class="comparison-table pass-comparison">
+<thead><tr><th scope="col">Pass price<small>USD · 2027 season</small></th>{{ range $landing.Cards }}<th scope="col">{{ .Name }}<strong class="comparison-price">{{ .PriceText }}</strong><span class="comparison-estimate"><b>{{ .ValueText "total" }}</b> estimated value</span></th>{{ end }}</tr></thead>
 <tbody>
-<tr><th scope="row">Incl Event Tickets</th>{{ range .Offers }}<td>{{ if .Tickets }}{{ .Tickets }}{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th scope="row">1 year bitcoin++ Insider Edition Sub</th>{{ range .Offers }}<td>{{ if .Insider }}✓{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th scope="row">bitcoin++ alerts 50-bundle</th>{{ range .Offers }}<td>{{ if .Alerts }}✓{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th scope="row">10% merch discount</th>{{ range .Offers }}<td>{{ if .MerchDiscount }}✓{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th scope="row">Exclusive Event Canvas</th>{{ range .Offers }}<td>{{ if .Canvas }}✓{{ else }}—{{ end }}</td>{{ end }}</tr>
+<tr class="comparison-group"><th colspan="{{ add (len $landing.Cards) 1 }}" scope="rowgroup">Your season</th></tr>
+<tr><th scope="row">Incl Event Tickets</th>{{ range .Offers }}<td>{{ .Tickets }}</td>{{ end }}</tr>
+<tr><th scope="row">1 year bitcoin++ Insider Edition Sub</th>{{ range .Offers }}<td>{{ template "season_included" .Insider }}</td>{{ end }}</tr>
+<tr><th scope="row">bitcoin++ alerts 50-bundle</th>{{ range .Offers }}<td>{{ template "season_included" .Alerts }}</td>{{ end }}</tr>
+<tr><th scope="row">10% merch discount</th>{{ range .Offers }}<td>{{ template "season_included" .MerchDiscount }}</td>{{ end }}</tr>
+<tr><th scope="row">Exclusive Event Canvas</th>{{ range .Offers }}<td>{{ template "season_included" .Canvas }}</td>{{ end }}</tr>
+</tbody><tbody>
+<tr class="comparison-group"><th colspan="{{ add (len $landing.Cards) 1 }}" scope="rowgroup">More for your season</th></tr>
+<tr><th scope="row">Exclusive Season Pass Merch</th>{{ range .Offers }}<td>{{ template "season_included" .Merch }}</td>{{ end }}</tr>
 <tr><th scope="row">20%-off +1 Tickets</th>{{ range .Offers }}<td>{{ if .FriendTickets }}{{ .FriendTickets }}{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th scope="row">Exclusive Season Pass Merch</th>{{ range .Offers }}<td>{{ if .Merch }}✓{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th scope="row">Early premieres of event recordings</th>{{ range .Offers }}<td>{{ if .EarlyRecordings }}✓{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th scope="row">Booklet &amp; website recognition</th>{{ range .Offers }}<td>{{ if .Recognition }}✓{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th scope="row">+1 Passes</th>{{ range .Offers }}<td>{{ if .GuestTickets }}✓{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th scope="row">VIP Dinner Invitations</th>{{ range .Offers }}<td>{{ if .VIP }}✓{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th scope="row">One hackathon challenge</th>{{ range .Offers }}<td>{{ if .Challenge }}✓{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th scope="row">3% off Antarctica bunks</th>{{ range .Offers }}<td>{{ if .Antarctica }}✓{{ else }}—{{ end }}</td>{{ end }}</tr>
+<tr><th scope="row">Early premieres of event recordings</th>{{ range .Offers }}<td>{{ template "season_included" .EarlyRecordings }}</td>{{ end }}</tr>
+<tr><th scope="row">Name in event booklets + recognition on the website</th>{{ range .Offers }}<td>{{ template "season_included" .Recognition }}</td>{{ end }}</tr>
+</tbody><tbody>
+<tr class="comparison-group"><th colspan="{{ add (len $landing.Cards) 1 }}" scope="rowgroup">Bring your people. Back the builders.</th></tr>
+<tr><th scope="row">+1 Passes</th>{{ range .Offers }}<td>{{ template "season_included" .GuestTickets }}</td>{{ end }}</tr>
+<tr><th scope="row">VIP Dinner Invitations</th>{{ range .Offers }}<td>{{ template "season_included" .VIP }}</td>{{ end }}</tr>
+<tr><th scope="row">3% off Antarctica bunks<small>Separate booking</small></th>{{ range .Offers }}<td>{{ template "season_included" .Antarctica }}</td>{{ end }}</tr>
+<tr><th scope="row">Create one hackathon challenge<small>One event of your choice · Prize funded separately</small></th>{{ range .Offers }}<td>{{ template "season_included" .Challenge }}</td>{{ end }}</tr>
 </tbody></table></div>
-<p class="dw-muted">USD · Card adds 5% · Tickets are transferable</p>
-<section class="dw-section"><h2>Make it your season.</h2><div class="dw-discover"><div class="dw-panel"><h3>Bring your people.</h3><p>Use several tickets at the same event, or spread them across the year. Once booked, each ticket stays with that event.</p></div><div class="dw-panel"><h3>Pick it up in person.</h3><p>Collect your event canvases and exclusive merch at events. Nothing is mailed.</p></div></div></section>
-<details class="dw-history"><summary>Estimated benefits value</summary><div class="sp-comparison"><table><thead><tr><th>Benefit</th>{{ range .Offers }}<th>{{ .Name }}</th>{{ end }}</tr></thead><tbody>
-<tr><th>Included event tickets</th>{{ range .Offers }}<td>{{ if .ValueDollars "tickets" }}${{ .ValueDollars "tickets" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th>Insider Edition subscription</th>{{ range .Offers }}<td>{{ if .ValueDollars "insider" }}${{ .ValueDollars "insider" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th>bitcoin++ alerts bundle</th>{{ range .Offers }}<td>{{ if .ValueDollars "alerts" }}${{ .ValueDollars "alerts" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th>Event canvases</th>{{ range .Offers }}<td>{{ if .ValueDollars "canvas" }}${{ .ValueDollars "canvas" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th>20%-off +1 tickets</th>{{ range .Offers }}<td>{{ if .ValueDollars "friends" }}${{ .ValueDollars "friends" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th>+1 Passes</th>{{ range .Offers }}<td>{{ if .ValueDollars "guests" }}${{ .ValueDollars "guests" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th>VIP Dinner Invitations</th>{{ range .Offers }}<td>{{ if .ValueDollars "vip" }}${{ .ValueDollars "vip" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th>Antarctica saving</th>{{ range .Offers }}<td>{{ if .ValueDollars "antarctica" }}${{ .ValueDollars "antarctica" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
-<tr><th>Estimated total value</th>{{ range .Offers }}<td>{{ if .ValueDollars "total" }}${{ .ValueDollars "total" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
-</tbody></table></div><p class="dw-muted">Illustrative value using average standard ticket prices and all included benefits. Actual savings depend on the events and benefits you use; Antarctica assumes a $16,700 bunk. Values rounded up individually; totals use unrounded amounts. Merch savings and exclusive merch have no assumed cash value.</p></details>
-{{ else }}<p>Season passes are not currently available.</p>{{ end }}
-<p class="dw-muted">Book before sellout and at least 48 hours before first doors. All sales final. No reserved tickets. Antarctica admission is excluded. <a href="/passes/terms">Full pass terms →</a></p>
-{{ if .Recognitions }}<section class="dw-section"><h2>Backing the <em>frontier.</em></h2><div class="dw-links">{{ range .Recognitions }}<span>{{ .Name }}{{ if eq .Tier "patron" }} · Patron{{ end }}</span>{{ end }}</div></section>{{ end }}</main>{{ template "footer" . }}</body></html>
+<p class="comparison-note">Exclusive Event Canvas at each event attended. The +1 Passes benefit stays with the pass holder; booked event tickets are transferable.</p>
+</section>
+<section class="comparison-section" aria-labelledby="benefit-values-heading">
+<div class="benefit-values-intro"><h2 id="benefit-values-heading">The value of your pass.</h2><p>Estimated potential value with full use.</p></div>
+<div class="comparison-scroll" role="region" aria-label="Pass value breakdown" tabindex="0"><table class="comparison-table value-table">
+<thead><tr><th scope="col">Estimated potential value<small>USD · Benefits + savings</small></th>{{ range $landing.Cards }}<th scope="col">{{ .Name }}<strong class="value-headline">{{ .ValueText "total" }}</strong></th>{{ end }}</tr></thead>
+<tbody>
+<tr class="comparison-group"><th colspan="{{ add (len $landing.Cards) 1 }}" scope="rowgroup">Included value</th></tr>
+<tr><th scope="row">Incl Event Tickets<small>Average standard Bitcoin ticket price</small></th>{{ range $landing.Cards }}<td>{{ .ValueText "tickets" }}</td>{{ end }}</tr>
+<tr><th scope="row">1 year bitcoin++ Insider Edition Sub</th>{{ range $landing.Cards }}<td>{{ if .Insider }}{{ .ValueText "insider" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
+<tr><th scope="row">bitcoin++ alerts 50-bundle</th>{{ range $landing.Cards }}<td>{{ if .Alerts }}{{ .ValueText "alerts" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
+<tr><th scope="row">Exclusive Season Pass Merch<small>Event pickup only · No assumed cash value</small></th>{{ range .Offers }}<td>{{ template "season_included" .Merch }}</td>{{ end }}</tr>
+<tr><th scope="row">Exclusive Event Canvas<small>$49 each · One per event attended · Event pickup only</small></th>{{ range $landing.Cards }}<td>{{ if .Canvas }}Up to {{ .ValueText "canvas" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
+<tr><th scope="row">+1 Passes<small>Guest tickets at the same event as your ticket</small></th>{{ range $landing.Cards }}<td>{{ if .GuestTickets }}{{ .ValueText "guests" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
+<tr><th scope="row">VIP Dinner Invitations</th>{{ range $landing.Cards }}<td>{{ if .VIP }}{{ .ValueText "vip" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
+</tbody><tbody>
+<tr class="comparison-group"><th colspan="{{ add (len $landing.Cards) 1 }}" scope="rowgroup">Additional savings · Separate purchases</th></tr>
+<tr><th scope="row">20%-off +1 Tickets</th>{{ range $landing.Cards }}<td>{{ if .FriendTickets }}{{ .ValueText "friends" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
+<tr><th scope="row">10% merch discount</th>{{ range .Offers }}<td>{{ if .MerchDiscount }}$10 per $100{{ else }}—{{ end }}</td>{{ end }}</tr>
+<tr><th scope="row">3% off Antarctica bunks<small>Example: a $16,700 bunk · Separate booking</small></th>{{ range $landing.Cards }}<td>{{ if .Antarctica }}{{ .ValueText "antarctica" }}{{ else }}—{{ end }}</td>{{ end }}</tr>
+</tbody></table></div>
+<details class="value-assumptions"><summary>How these values are estimated</summary><p>Illustrative value using average standard Bitcoin ticket prices and all included benefits. Actual savings depend on the events and benefits you use. Canvas estimates assume one distinct event per included ticket; ticket offers assume full use. Antarctica assumes a $16,700 bunk. Values are rounded up individually; totals use unrounded amounts.</p><p>Exclusive merch, merch discounts, recognition, recording premieres and the hackathon challenge have no assumed cash value in the total. Subscriptions run for 2027; existing subscribers receive no additional benefit.</p></details>
+</section>
+{{ else }}<p class="pass-empty">Season passes are not currently available.</p>{{ end }}
+{{ if .Recognitions }}<section class="comparison-section"><h2>Backing the <em>frontier.</em></h2><div class="dw-links">{{ range .Recognitions }}<span>{{ .Name }}{{ if eq .Tier "patron" }} · Patron{{ end }}</span>{{ end }}</div></section>{{ end }}
+</main>
+{{ template "footer" . }}
+</body>
+</html>
+{{ define "season_included" }}{{ if . }}<span class="included-check" aria-label="Included">✓</span>{{ else }}<span class="not-included" aria-label="Not included">—</span>{{ end }}{{ end }}

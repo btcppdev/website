@@ -938,7 +938,7 @@ func TestLoadTemplates(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("render sponsor manager dashboard_tabs: %v", err)
 	}
-	if !strings.Contains(dashboardTabs.String(), `href="/dashboard/sponsor" class="dashboard-tab is-active" aria-current="page">/sponsors`) {
+	if !strings.Contains(dashboardTabs.String(), `href="/dashboard/sponsor" class="dashboard-tab is-active" aria-current="page">Sponsors`) {
 		t.Fatalf("organization manager dashboard tabs omit active sponsors: %s", dashboardTabs.String())
 	}
 	dashboardTabs.Reset()
@@ -1267,7 +1267,7 @@ func TestLoadTemplates(t *testing.T) {
 			t.Fatalf("sponsor dashboard omitted %q", want)
 		}
 	}
-	if !strings.Contains(sponsorDashboard.String(), `href="/dashboard/sponsor" class="dashboard-tab is-active" aria-current="page">/sponsors`) {
+	if !strings.Contains(sponsorDashboard.String(), `href="/dashboard/sponsor" class="dashboard-tab is-active" aria-current="page">Sponsors`) {
 		t.Fatalf("sponsor workspace does not mark sponsors tab active: %s", sponsorDashboard.String())
 	}
 	for _, unwanted := range []string{`action="/dashboard/sponsor/org-id/profile"`, `action="/dashboard/sponsor/org-id/invites"`, `action="/dashboard/sponsor/org-id/members/member-id/remove"`, "Public sponsor card preview"} {

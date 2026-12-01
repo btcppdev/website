@@ -27,6 +27,9 @@ func checkoutMessage(r *http.Request, conf *types.Conf, key string) string {
 }
 
 func renderCheckout(w http.ResponseWriter, r *http.Request, ctx *config.AppContext, name string, page any, conf *types.Conf) error {
+	if ticketPage, ok := page.(*TixFormPage); ok && name == "collect-email.tmpl" {
+		prepareSeasonCheckoutPresentation(ctx, r, ticketPage)
+	}
 	language := checkoutLocale(r, conf)
 	w.Header().Set("Content-Language", language)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

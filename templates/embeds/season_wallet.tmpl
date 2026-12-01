@@ -1,0 +1,24 @@
+{{ define "season_wallet" }}
+<section class="dw-season-wallet" aria-label="Your season pass">
+  <div class="dw-wallet-copy">
+    <div class="dw-wallet-heading"><h2>{{ .Plan.Name }}</h2><span>{{ .Season }}</span></div>
+    <div class="dw-wallet-balance"><strong>{{ .Remaining }}</strong><span>of {{ .Plan.Tickets }} tickets remaining</span></div>
+    <div class="dw-ticket-dots" aria-hidden="true">{{ range seasonTicketDots .Remaining .Plan.Tickets }}<span{{ if not . }} class="is-used"{{ end }}></span>{{ end }}</div>
+    <p>Choose a 2027 event for each ticket. Booked tickets stay with that event.</p>
+    <div class="dw-wallet-actions"><a class="ui-button" href="/dashboard/passes#season-tickets">Choose an event →</a><a class="dw-link" href="/dashboard/passes#season-tickets">Transfer tickets ↗</a></div>
+  </div>
+  <div class="dw-wallet-art" aria-hidden="true">{{ range seasonPassArtwork }}<img src="{{ .Image }}" alt="" width="400" height="600">{{ end }}</div>
+</section>
+{{ end }}
+
+{{ define "season_wallet_extras" }}
+{{ if or .Plan.FriendTickets .Plan.GuestTickets }}
+<section class="dw-plus-one">
+  <div class="dw-heading"><h2>Bring a +1.</h2><span>{{ .Plan.Name }}</span></div>
+  {{ if .Plan.GuestTickets }}<div class="dw-benefit-action"><div><strong>Included +1 Passes</strong><p>{{ .GuestsUsed }} of {{ .Plan.GuestTickets }} used · One per event</p></div><a class="dw-link" href="/dashboard/passes#plus-one">Book a +1 ticket →</a></div>{{ end }}
+  {{ if .Plan.FriendTickets }}<div class="dw-benefit-action"><div><strong>20%-off +1 Tickets</strong><p>{{ .FriendCodesIssued }} of {{ .Plan.FriendTickets }} codes issued</p></div><a class="dw-link" href="/dashboard/passes#plus-one">Get a discount code →</a></div>{{ end }}
+</section>
+{{ end }}
+<details class="dw-benefit-disclosure"><summary>Your {{ .Plan.Name }} benefits</summary><ul>{{ range .Plan.BenefitLabels }}<li>{{ . }}</li>{{ end }}</ul><a class="dw-link" href="/dashboard/passes#benefits">Manage your benefits →</a></details>
+{{ with seasonPassUpgrades . }}<aside class="dw-wallet-upgrade"><div><strong>More for your season.</strong><p>Upgrade with credit for the pass you already purchased.</p></div><div class="dw-links">{{ range . }}<a class="dw-link" href="/passes/checkout?tier={{ .Key }}">{{ .Name }} · +{{ .PriceText }} →</a>{{ end }}</div></aside>{{ end }}
+{{ end }}

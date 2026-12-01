@@ -30,6 +30,9 @@ type SeasonPassPage struct {
 	Preview                                                                            bool
 	SalesAvailable                                                                     bool
 	SocialCardURL                                                                      string
+	Destinations                                                                       []seasonPassDestination
+	CheckoutEvent                                                                      *types.Conf
+	CheckoutImage                                                                      string
 	Recognitions                                                                       []getters.SeasonRecognition
 	Plans                                                                              []seasonpass.Plan
 	Plan                                                                               seasonpass.Plan
@@ -81,6 +84,12 @@ func seasonCSRF(w http.ResponseWriter, r *http.Request, app *config.AppContext) 
 }
 func renderSeasonPage(w http.ResponseWriter, app *config.AppContext, name string, p *SeasonPassPage) {
 	p.Year = helpers.CurrentYear()
+	if name == "season_passes.tmpl" || name == "season_pass_checkout.tmpl" {
+		p.Destinations = seasonPassDestinations(app)
+		if p.CheckoutImage == "" {
+			p.CheckoutImage = p.Destinations[1].Image
+		}
+	}
 	if e := app.TemplateCache.ExecuteTemplate(w, name, p); e != nil {
 		app.Err.Printf("season pass render: %v", e)
 		http.Error(w, "Unable to load this page", 500)
@@ -150,6 +159,23 @@ func SeasonPassCheckout(w http.ResponseWriter, r *http.Request, app *config.AppC
 		return
 	}
 	p.CardCents, _ = seasonpass.UpgradePrice(from, p.Plan, "stripe")
+	for _, offer := range catalog.Published.VisiblePlans() {
+		if _, err := seasonpass.UpgradePrice(from, offer.Plan, "opennode"); !offer.Paused && err == nil {
+			p.Offers = append(p.Offers, offer)
+		}
+	}
+	// Event artwork is only a presentation hint. It never changes the pass price
+	// or books an event ticket; redemption happens after payment.
+	eventTag := r.URL.Query().Get("event")
+	if r.Method == "POST" {
+		eventTag = r.PostForm.Get("event")
+	}
+	if eventTag != "" {
+		if conf, err := getters.GetConfByTag(app, eventTag); err == nil && conf != nil && conf.IsPublished() && conf.StartDate.Year() == seasonpass.Year && conf.Tag != "antarctica" {
+			p.CheckoutEvent = conf
+			p.CheckoutImage = conferenceArtwork(conf, "leading")
+		}
+	}
 	p.CSRF, e = ensureAuthMethodsCSRF(app, r)
 	if e != nil {
 		http.Error(w, "Unable to prepare checkout", 500)

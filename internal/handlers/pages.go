@@ -358,6 +358,8 @@ type HomeSponsor struct {
 
 type TixFormPage struct {
 	AccountEmail     string
+	SeasonOffers     []seasonLandingCard
+	HasSeasonPass    bool
 	Cart             bool
 	CartHasDiscounts bool
 	TicketOptions    []checkoutTicketOption

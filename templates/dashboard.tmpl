@@ -6,13 +6,13 @@
 {{ template "dashboard_tabs" (dict "Active" "overview" "ShowHackathons" .HasHackathonProjects "ShowSponsors" .ShowSponsors "ShowAdmin" .IsGlobalAdmin "ShowAffiliates" .HasAnyTicket "PendingOrgInviteCount" .PendingOrgInviteCount) }}
 <main class="dw-shell">
   {{ template "dashboard_workspace_flash" . }}
-  <header class="dw-intro"><h1>Your <em>tickets.</em></h1><div class="dw-identity">{{ if .Photo }}<img src="{{ speakerPhoto .Photo }}" alt="">{{ end }}<div><strong>{{ .Name }}</strong><a href="/dashboard/profile">Edit profile →</a></div></div></header>
+  <header class="dw-intro"><div><h1>Your <em>tickets.</em></h1><p class="dw-intro-copy">Your tickets. Your people. Your next event.</p></div><div class="dw-identity">{{ if .Photo }}<img src="{{ speakerPhoto .Photo }}" alt="">{{ end }}<div><strong>{{ .Name }}</strong><a href="/dashboard/profile">Edit profile →</a></div></div></header>
   <div class="dw-quick-grid">
     {{ if .HasUpcomingTalk }}
     <section class="dw-panel dw-speaker-quick"><div class="dw-heading"><h2>Your talks</h2><a href="/dashboard/profile">Edit speaker profile →</a></div>
     {{ range .ActiveBlocks }}{{ $conf := .Conf }}{{ with .SpeakerConf }}{{ range .Proposals }}
     <div class="dw-quick-talk"><strong>{{ .Title }}</strong><span class="dw-muted">{{ $conf.Desc }} · {{ .Status }}</span>
-    <a class="dw-link" href="/dashboard/talks/{{ .ID }}/{{ if or (eq .Status "TheyDecline") (eq .Status "WeDecline") (eq .Status "Rejected") }}details{{ else }}edit{{ end }}">{{ if or (eq .Status "TheyDecline") (eq .Status "WeDecline") (eq .Status "Rejected") }}View talk{{ else }}Edit talk{{ if .ConfTalk }} / upload slides{{ end }}{{ end }} →</a></div>
+    <a class="ui-button" href="/dashboard/talks/{{ .ID }}/{{ if or (eq .Status "TheyDecline") (eq .Status "WeDecline") (eq .Status "Rejected") }}details{{ else }}edit{{ end }}">{{ if or (eq .Status "TheyDecline") (eq .Status "WeDecline") (eq .Status "Rejected") }}View talk{{ else }}Edit talk{{ if .ConfTalk }} / upload slides{{ end }}{{ end }} →</a></div>
     {{ end }}{{ end }}{{ end }}</section>
     {{ end }}
     {{ if .HasAnyTicket }}
@@ -27,19 +27,19 @@
     </section>{{ end }}
   </div>
   {{ template "dashboard_notices" . }}
-  {{ if .SeasonPass }}<section class="sp-wallet"><div><h2>{{ .SeasonPass.Plan.Name }} · 2027</h2><p><strong>{{ .SeasonPass.Remaining }}</strong> unbooked tickets</p></div><div class="dw-links"><a class="ui-button" href="/dashboard/passes">Book an event →</a>{{ if or .SeasonPass.Plan.FriendTickets .SeasonPass.Plan.GuestTickets }}<a href="/dashboard/passes">Bring a +1 / get a discount code →</a>{{ end }}<a href="/dashboard/passes">Benefits &amp; upgrades →</a></div></section>
+  {{ if .SeasonPass }}{{ template "season_wallet" .SeasonPass }}{{ template "season_wallet_extras" .SeasonPass }}
   {{ else if .SeasonCredits }}<section class="dw-panel"><h2>Your 2027 season tickets</h2><a class="ui-button" href="/dashboard/passes">Choose your events →</a></section>
   {{ else if seasonPassSalesAvailable }}<aside class="sp-small-upsell"><p><strong>Make it a season.</strong> Explore event tickets and benefits for your 2027 season.</p><a href="/passes">Explore passes →</a></aside>{{ end }}
-  {{ if .Tickets }}<section class="dw-section" id="tickets"><h2>Booked tickets</h2><div class="dw-ticket-grid">{{ range .ActiveBlocks }}{{ template "dashboard_ticket_cards" (dict "Page" $ "Block" .) }}{{ end }}</div></section>{{ else }}
+  {{ if .Tickets }}<section class="dw-section" id="tickets"><div class="dw-heading"><h2>Your booked tickets</h2><span>Transfers keep the same event.</span></div><div class="dw-ticket-grid">{{ range .ActiveBlocks }}{{ template "dashboard_ticket_cards" (dict "Page" $ "Block" .) }}{{ end }}</div></section>{{ else }}
   {{/* Minimal template callers may supply blocks without the derived Tickets list. */}}
   <div class="dw-ticket-grid">{{ range .ActiveBlocks }}{{ template "dashboard_ticket_cards" (dict "Page" $ "Block" .) }}{{ end }}</div>{{ end }}
   {{ if .ActiveBlocks }}
-  <section id="events" class="dw-section"><h2>Your events</h2><div class="dw-events">
+  <section id="events" class="dw-section"><div class="dw-heading"><h2>Your event workspaces.</h2><span>Everything for each event, together.</span></div><div class="dw-events">
     {{ range .ActiveBlocks }}<a class="dw-event-row" href="/dashboard/events/{{ .Conf.Tag }}" data-event-tag="{{ .Conf.Tag }}">{{ template "dashboard_event_art" .Conf }}<div><h3>{{ .Conf.Desc }}</h3><p>{{ .Conf.DateDesc }} · {{ .Conf.Location }}</p><div class="dw-roles">{{ if .SpeakerConf }}<span>Speaker</span>{{ end }}{{ if .Tickets }}<span>{{ len .Tickets }} ticket{{ if ne (len .Tickets) 1 }}s{{ end }}</span>{{ end }}{{ if .VolApp }}<span>Volunteer</span>{{ end }}{{ if .AdminRole }}<span>{{ if eq .AdminRole "admin" }}Event admin{{ else }}Volunteer coordinator{{ end }}</span>{{ end }}{{ if .IsHackathonManager }}<span>Hackathon manager</span>{{ end }}{{ if .IsHackathonJudge }}<span>{{ .HackathonJudgeLabel }}</span>{{ end }}{{ if .SatelliteEvents }}<span>Satellite organizer</span>{{ end }}</div></div><span class="dw-arrow" aria-hidden="true">→</span></a>{{ end }}
   </div></section>{{ end }}
   {{ if .PastBlocks }}<details class="dw-history dw-section"><summary>Past events · {{ len .PastBlocks }}</summary><div class="dw-events">{{ range .PastBlocks }}<a class="dw-event-row" href="/dashboard/events/{{ .Conf.Tag }}" data-event-tag="{{ .Conf.Tag }}"><div><h3>{{ .Conf.Desc }}</h3><p>{{ .Conf.DateDesc }}</p></div><span class="dw-arrow" aria-hidden="true">→</span></a>{{ end }}</div>{{ if .ArchiveOwnerPath }}<a class="dw-link" href="{{ .ArchiveOwnerPath }}">Your talk archive →</a>{{ end }}</details>{{ end }}
   {{ template "dashboard_purchases" . }}
-  {{ if .DiscoverConfs }}<section class="dw-section"><h2>Your next event</h2><div class="dw-discover">{{ range .DiscoverConfs }}<article class="dw-panel"><h3><a href="/{{ .Tag }}">{{ .Desc }}</a></h3><p class="dw-muted">{{ .DateDesc }} · {{ .Location }}</p><div class="dw-links"><a href="/{{ .Tag }}/checkout">Buy tickets →</a>{{ if .TalksOpen }}<a href="/talk/{{ .Tag }}?from=dashboard">Apply to speak →</a>{{ end }}{{ if .VolunteerOpen }}<a href="/volunteer/{{ .Tag }}">Volunteer →</a>{{ end }}</div></article>{{ end }}</div></section>{{ end }}
+  {{ if .DiscoverConfs }}<section class="dw-section"><div class="dw-heading"><h2>See you somewhere new?</h2><a href="/events">All events ↗</a></div><div class="dw-discover">{{ range .DiscoverConfs }}<article class="dw-panel dw-discover-event">{{ template "dashboard_event_art" . }}<div><h3><a href="/{{ .Tag }}">{{ .Desc }}</a></h3><p class="dw-muted">{{ .DateDesc }} · {{ .Location }}</p><div class="dw-links"><a href="/{{ .Tag }}/checkout">Buy tickets →</a>{{ if .TalksOpen }}<a href="/talk/{{ .Tag }}?from=dashboard">Apply to speak →</a>{{ end }}{{ if .VolunteerOpen }}<a href="/volunteer/{{ .Tag }}">Volunteer →</a>{{ end }}</div></div></article>{{ end }}</div></section>{{ end }}
   {{ if and (not .ActiveBlocks) (not .DiscoverConfs) }}<section class="dw-panel"><h2>Your next chapter starts here.</h2><a class="dw-link" href="/events">Explore events →</a></section>{{ end }}
   <footer class="dw-support"><a href="/dashboard/orders">Purchases &amp; billing →</a>{{ if .HasUpcomingTalk }}<a href="mailto:speak@btcpp.dev">Speaker support →</a>{{ end }}{{ if .HasUpcomingVol }}<a href="mailto:volunteer@btcpp.dev">Volunteer support →</a>{{ end }}<a href="mailto:inbox@btcpp.dev">Get in touch →</a></footer>
 </main>{{ template "footer" . }}

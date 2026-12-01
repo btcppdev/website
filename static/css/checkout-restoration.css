@@ -1,0 +1,93 @@
+/* Shared illustrated checkout: presentation only; payment and cart hooks stay intact. */
+@font-face{font-family:CheckoutSans;src:url('/static/fonts/ibm-plex-sans-latin.woff2') format('woff2');font-weight:100 900;font-display:swap}
+body.checkout-restored{background:#f9f6ee;font-family:CheckoutSans,'IBM Plex Sans',sans-serif;--ui-radius:0}
+.checkout-restored .site-header .site-nav__cta{border-radius:0}
+.checkout-restored .checkout-shell{max-width:1184px;margin:32px auto 64px;min-height:0;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);border:1px solid #d7d4cc;border-radius:8px;overflow:hidden;background:#fffdf8}
+.checkout-restored .checkout-hero{position:relative;top:auto;align-self:stretch;height:auto;min-height:580px;background:#343638}
+.checkout-restored .checkout-hero__content{position:sticky;top:0;min-height:650px;height:min(760px,calc(100vh - 36px));padding:38px;justify-content:flex-end;gap:16px}
+.checkout-restored .checkout-hero__shade{background:linear-gradient(180deg,rgba(20,25,24,.04) 20%,rgba(20,25,24,.35) 55%,rgba(20,25,24,.82))}
+.checkout-restored .checkout-hero h1{font-family:Archivo,sans-serif;font-size:clamp(40px,4.2vw,64px);font-weight:600;line-height:1.02;color:#fff;letter-spacing:-.045em;overflow-wrap:anywhere}
+.checkout-restored .checkout-hero p{font-size:15px;line-height:1.6;color:#fff;margin:12px 0 0}
+.checkout-restored .checkout-panel{min-height:0;background:#fffdf8;padding:30px 36px 24px}
+.checkout-restored .checkout-steps{display:flex;gap:22px;grid-auto-flow:unset;padding:0 0 20px;border-bottom:1px solid #d7d4cc;background:transparent}
+.checkout-restored .checkout-steps:before,.checkout-restored .checkout-steps:after{display:none}
+.checkout-restored .checkout-steps span{display:inline-flex;align-items:baseline;gap:6px;width:auto;height:auto;padding:0;border:0;background:transparent;color:#77736d;font-size:12px;font-weight:400;white-space:nowrap}
+.checkout-restored .checkout-steps span.is-active{width:auto;color:#a65b00;background:transparent}
+.checkout-restored .checkout-steps span b{display:inline;color:inherit;background:transparent;margin-right:0}
+.checkout-restored .checkout-form{width:100%;max-width:none;padding:24px 0 0;margin:0;gap:20px}
+.checkout-restored .checkout-flow__step{gap:20px}
+.checkout-restored .checkout-flow__step>.checkout-copy,.checkout-restored .checkout-flow__step>.checkout-field,.checkout-restored .checkout-flow__step>.checkout-offers,.checkout-restored .checkout-flow__step>.season-checkout-upsell{margin:0}
+.checkout-restored .checkout-flow__step h2[tabindex='-1']:focus{outline:none}
+.checkout-restored .season-checkout-form{display:block}
+.checkout-restored .checkout-copy{margin:0 0 22px}
+.checkout-restored .checkout-copy h2{font-family:Archivo,sans-serif;font-size:clamp(30px,3vw,39px);line-height:1.12;letter-spacing:-.035em;font-weight:600}
+.checkout-restored .checkout-copy p{font-size:14px}
+.checkout-restored .checkout-field{margin-bottom:18px}
+.checkout-restored .checkout-field>span{font-size:13px;font-weight:500}
+.checkout-restored .checkout-delivery{padding:0;margin:0 0 20px;border:0;background:none}
+.checkout-restored .checkout-delivery strong{font-size:16px;overflow-wrap:anywhere}
+.checkout-restored .checkout-field input{min-height:46px;background:#fff;border-color:#cbc7be;font:15px CheckoutSans,sans-serif}
+.checkout-restored .checkout-ticket-option{padding:14px 12px;gap:14px}
+.checkout-restored .checkout-ticket-option__title{font-size:16px}
+.checkout-restored .checkout-ticket-option p{font-size:13px;line-height:1.45}
+.checkout-restored .checkout-ticket-option small{font-size:12px}
+.checkout-restored .checkout-ticket-options__heading{font-size:12px}
+.checkout-restored .checkout-offers{margin-top:20px;padding:15px 16px;background:#f5f1e7;border:1px solid #d7d4cc}
+.checkout-restored .checkout-offers legend{font-size:13px}
+.checkout-restored .checkout-offers label{font-size:14px}
+.checkout-restored .checkout-offers small{font-size:12px}
+.checkout-restored .checkout-submit,.checkout-restored .season-primary{display:flex;align-items:center;justify-content:center;gap:18px;width:100%;min-height:52px;padding:13px 20px;border:0;border-radius:0;background:#db7900;color:#fff;font:600 18px/1.3 CheckoutSans,sans-serif;cursor:pointer;text-decoration:none}
+.checkout-restored .checkout-submit:hover,.checkout-restored .season-primary:hover{background:#bd6800;color:#fff}
+.checkout-restored .season-primary:disabled{opacity:.55;cursor:not-allowed}
+.checkout-restored .checkout-footer{padding:24px 0 0;margin-top:auto;border:0;font-size:13px;text-align:center;color:#65635e}
+.checkout-restored .checkout-footer span{font-size:13px}
+.checkout-restored .checkout-footer{justify-content:center}
+.checkout-restored .checkout-actions a,.checkout-restored .checkout-actions button{border-radius:0;font-family:CheckoutSans,sans-serif;font-size:17px;font-weight:500}
+.checkout-restored .checkout-actions a.checkout-actions__primary,.checkout-restored .checkout-actions button:not(.checkout-actions__back){font-size:18px;font-weight:600}
+.season-checkout-upsell{margin:20px 0;padding:18px 20px;border:1px solid #d7b889;background:#fff2df;border-radius:6px}
+.season-checkout-upsell h3{font:600 21px/1.2 Archivo,sans-serif;letter-spacing:-.02em;margin:0 0 9px;color:#343638}
+.season-checkout-upsell p{font-size:14px;line-height:1.5;margin:0 0 12px;color:#65635e}
+.season-checkout-upsell a,.season-checkout-switch a,.season-checkout-terms a{color:#a65b00;text-decoration:none;font-weight:500;font-size:14px}
+.season-checkout-upsell a:hover,.season-checkout-switch a:hover,.season-checkout-terms a:hover{text-decoration:underline}
+.season-checkout-selection{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 20px;background:#fff2df;border:1px solid #d7b889;border-radius:5px}
+.season-checkout-selection>div{display:grid;gap:5px}
+.season-checkout-selection>div strong{font:600 22px Archivo,sans-serif}
+.season-checkout-selection span{font-size:13px;line-height:1.5;color:#65635e}
+.season-checkout-selection>strong{font:600 27px Archivo,sans-serif;white-space:nowrap}
+.season-checkout-switch{display:flex;gap:10px 24px;justify-content:space-between;flex-wrap:wrap;margin-top:14px}
+.season-checkout-benefits{margin:24px 0;font-size:14px;padding:16px 0;border-top:1px solid #d7d4cc;border-bottom:1px solid #d7d4cc}
+.season-checkout-benefits summary,.season-checkout-terms summary{cursor:pointer;font-weight:500}
+.season-checkout-benefits ul{list-style:none;padding:0;margin:14px 0 0}
+.season-checkout-benefits li{padding:5px 0;line-height:1.5}
+.season-checkout-benefits li:before{content:'✓';margin-right:10px;color:#42614a;font-weight:600}
+.season-checkout-note{color:#65635e;font-size:13px;line-height:1.6;margin:16px 0}
+.season-payment-methods{border:0;padding:0;margin:20px 0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.season-payment-methods legend{font-size:13px;margin-bottom:9px}
+.season-payment-methods label{display:flex;align-items:flex-start;gap:8px;padding:12px;border:1px solid #d7d4cc;background:#fff;cursor:pointer;min-width:0}
+.season-payment-methods label:has(:checked){border-color:#db7900;background:#fff2df}
+.season-payment-methods label:has(:disabled){opacity:.6;cursor:default}
+.season-payment-methods input,.season-checkout-consent input{accent-color:#a65b00;flex-shrink:0;margin-top:4px}
+.season-payment-methods label span{display:grid;gap:6px;font-size:14px}
+.season-payment-methods small{font-size:12px;line-height:1.4}
+.season-checkout-terms{font-size:13px;margin:20px 0;color:#65635e;line-height:1.6}
+.season-checkout-terms p{margin:12px 0}
+.season-checkout-consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5}
+.season-checkout-total{display:flex;align-items:baseline;justify-content:space-between;border-top:1px solid #d7d4cc;padding:24px 0 18px;margin-top:24px;font-size:14px}
+.season-checkout-total strong{font:600 30px Archivo,sans-serif}
+.season-checkout-error{padding:14px;border:1px solid #b44337;background:#fff1ec;color:#8c291f;font-size:14px}
+.season-picker{box-sizing:border-box;width:min(620px,calc(100% - 32px));max-height:calc(100dvh - 40px);padding:34px;border:1px solid #d7d4cc;border-radius:10px;background:#fffdf8;color:#343638;box-shadow:0 24px 80px #0003;font-family:CheckoutSans,sans-serif}
+.season-picker::backdrop{background:rgba(30,29,25,.5)}
+.season-picker h2{margin:0 30px 10px 0;font:600 36px/1.1 Archivo,sans-serif;letter-spacing:-.035em}
+.season-picker>p{margin:0 0 22px;color:#65635e;font-size:14px}
+.season-picker-close{position:absolute;right:14px;top:12px;border:0;background:none;font-size:28px;line-height:1;padding:10px;color:#65635e;cursor:pointer}
+.season-picker-option{display:flex;gap:20px;justify-content:space-between;align-items:center;border:1px solid #d7d4cc;padding:18px;margin-top:12px;border-radius:6px}
+.season-picker-option h3{font:600 22px Archivo,sans-serif;margin:0 0 6px}
+.season-picker-option p{font-size:13px;line-height:1.5;margin:0 0 10px;color:#65635e}
+.season-picker-option strong{font:600 22px Archivo,sans-serif}
+.season-picker-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;background:#db7900;color:#fff!important;padding:12px 16px;text-decoration:none;font-size:14px;font-weight:600}
+.season-picker-link:hover{background:#bd6800}
+.season-picker-cancel{display:block;border:0;background:none;color:#a65b00;padding:0;margin-top:24px;font:500 14px CheckoutSans,sans-serif;cursor:pointer}
+.season-picker-cancel:hover{text-decoration:underline}
+@media(max-width:1250px){.checkout-restored .checkout-shell{margin-inline:28px}}
+@media(max-width:900px){.checkout-restored .checkout-shell{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.checkout-restored .checkout-panel{padding:25px}.checkout-restored .checkout-hero__content{padding:25px}.checkout-restored .checkout-steps{gap:14px}}
+@media(max-width:700px){.checkout-restored .checkout-shell{display:block;margin:18px 16px 40px}.checkout-restored .checkout-hero{min-height:0;height:220px}.checkout-restored .checkout-hero__content{position:relative;height:100%;min-height:0;padding:24px}.checkout-restored .checkout-hero h1{font-size:38px;max-width:100%}.checkout-restored .checkout-hero p{font-size:13px;margin-top:8px}.checkout-restored .checkout-hero img{object-position:center 55%}.checkout-restored .checkout-panel{padding:22px 20px}.checkout-restored .checkout-steps{gap:14px;flex-wrap:wrap}.checkout-restored .checkout-steps span{font-size:11px}.checkout-restored .checkout-copy h2{font-size:32px}.season-checkout-selection{padding:15px;gap:12px}.season-checkout-selection>div strong{font-size:19px}.season-checkout-selection>strong{font-size:23px}.season-picker{padding:28px 22px}.season-picker h2{font-size:30px}.season-picker-option{padding:16px;align-items:start;flex-direction:column;gap:14px}.season-picker-link{width:100%;box-sizing:border-box}.season-payment-methods{gap:8px}}

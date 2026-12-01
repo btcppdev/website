@@ -1,6 +1,7 @@
 {{ define "dashboard_workspace_head" }}
   {{ template "header" . }}
-  <link rel="stylesheet" href="/static/css/dashboard-workspace.css?v=20261125c">
+  <link rel="stylesheet" href="/static/css/dashboard-workspace.css?v=20261201b">
+  <link rel="stylesheet" href="/static/css/dashboard-restoration.css?v=20261201b">
   <script src="/static/js/dashboard-workspace.js?v=20261125b" defer></script>
 {{ end }}
 
@@ -19,9 +20,10 @@
 <article class="dw-ticket">
   <a class="dw-ticket-art" href="/dashboard/events/{{ $conf.Tag }}/tickets">
     {{ template "dashboard_event_art" $conf }}
-    <div><h3>{{ $conf.Desc }}</h3><p>{{ $conf.DateDesc }} · {{ $conf.Location }}</p></div>
+    <div><h3>{{ $conf.Desc }}</h3></div>
   </a>
   <div class="dw-ticket-body">
+    <p class="dw-ticket-date">{{ $conf.DateDesc }} · {{ $conf.Location }}</p>
     <div class="dw-ticket-owner">
       <div><span class="dw-tag">{{ if eq .Type "season-pass" }}Season ticket{{ else if eq .Type "season-guest" }}+1 ticket{{ else if or (eq .Type "ticket") (eq .Type "genpop") }}Standard ticket{{ else if .Type }}{{ .Type }}{{ else }}Ticket{{ end }}</span>
       {{ with index $page.TicketDetails .RefID }}<strong>{{ .EffectiveName }}</strong>{{ end }}
