@@ -114,3 +114,30 @@ func confTags(confs []*types.Conf) []string {
 	}
 	return out
 }
+
+func TestHomeMapGroupsRegionalAndCityLabelsAtSameLocation(t *testing.T) {
+	now := time.Now()
+	past := &types.Conf{
+		Tag: "nairobi", Desc: "bitcoin++ Nairobi", PublicationStatus: "published",
+		StartDate: now.AddDate(-1, 0, 0), EndDate: now.AddDate(-1, 0, 3),
+		MapXPercent: 60.28, MapYPercent: 65.51, MapLabel: "Nairobi", MapLabelSide: "right",
+	}
+	upcoming := &types.Conf{
+		Tag: "africa27", Desc: "bitcoin++ Africa", PublicationStatus: "published",
+		StartDate: now.AddDate(0, 2, 0), EndDate: now.AddDate(0, 2, 3),
+		MapXPercent: 60.28, MapYPercent: 65.51, MapLabel: "Africa", MapLabelSide: "left",
+	}
+	for _, confs := range [][]*types.Conf{{past, upcoming}, {upcoming, past}} {
+		markers := homeMapMarkers(confs)
+		if len(markers) != 1 {
+			t.Fatalf("same location produced %d overlapping pins", len(markers))
+		}
+		marker := markers[0]
+		if marker.Label != "Africa" || marker.LabelSide != "left" || !marker.Upcoming {
+			t.Fatalf("pin did not use the upcoming regional label: %+v", marker)
+		}
+		if len(marker.Editions) != 2 || marker.Editions[0].Conf.Tag != upcoming.Tag || marker.Editions[1].Conf.Tag != past.Tag {
+			t.Fatal("regional pin lost its upcoming or archived edition")
+		}
+	}
+}

@@ -5760,7 +5760,9 @@ func homeMapMarkers(confs []*types.Conf) []*HomeMapMarker {
 			label = conf.Desc
 		}
 		side := normalizeMapLabelSide(conf.MapLabelSide)
-		key := fmt.Sprintf("%.2f|%.2f|%s", x, y, strings.ToLower(label))
+		// A returning city can have a new regional label; keep its editions
+		// on one pin instead of stacking separate markers at the same point.
+		key := fmt.Sprintf("%.2f|%.2f", x, y)
 		group := groups[key]
 		if group == nil {
 			group = &markerGroup{
@@ -5778,6 +5780,10 @@ func homeMapMarkers(confs []*types.Conf) []*HomeMapMarker {
 			groups[key] = group
 		}
 		if conf.IsInActiveEventList() {
+			if !group.marker.Upcoming {
+				group.marker.Label = label
+				group.marker.LabelSide = side
+			}
 			group.marker.Upcoming = true
 		}
 		group.marker.Editions = append(group.marker.Editions, &HomeMapEdition{

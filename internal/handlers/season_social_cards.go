@@ -32,10 +32,10 @@ func seasonPassDestinations(app *config.AppContext) []seasonPassDestination {
 	var destinations []seasonPassDestination
 	for _, destination := range []struct{ tag, name, city, image, dates string }{
 		{"euro27", "Europe", "Eindhoven", "/static/img/ams27/ghibli.png", "April 8–10"},
-		{"latam27", "LatAm", "Florianópolis", "/static/img/floripa27/ghibli.png", "April 29–May 1"},
+		{"latam27", "Latin America", "Florianópolis", "/static/img/floripa27/ghibli.png", "April 29–May 1"},
 		{"usa27", "USA", "Nashville", "/static/img/na27/ghibli.png", "July 12–15"},
 		{"africa27", "Africa", "Nairobi", "/static/img/nairobi27/ghibli.png", "October 28–30"},
-		{"asia27", "Asia", "Chiang Mai", "/static/img/thai27/ghibli.png", "November 18–20 · Tentative"},
+		{"asia27", "Asia", "Location TBD", "/static/img/thai27/ghibli.png", "November 18–20 · Tentative"},
 	} {
 		image := art[destination.tag]
 		if image == "" {
