@@ -36,6 +36,17 @@ func TestArtworkReplacementAndFallbacks(t *testing.T) {
 	if Resolve(conf, "logo-black").Original != "/static/img/event/logo-black.png" {
 		t.Fatal("logo fallback missing")
 	}
+	if got := Resolve(conf, "logo-white").Web(); got != StandardLogoWhite {
+		t.Fatalf("missing white logo should use the shared wordmark: %q", got)
+	}
+	if got := Resolve(&types.Conf{Tag: "unknown"}, "logo-black").Web(); got != StandardLogoBlack {
+		t.Fatalf("missing black logo should use the shared wordmark: %q", got)
+	}
+	conf.LogoBlackURL = "https://images.example/event-black.svg"
+	conf.LogoWhiteURL = "https://images.example/event-white.svg"
+	if Resolve(conf, "logo-black").Web() != conf.LogoBlackURL || Resolve(conf, "logo-white").Web() != conf.LogoWhiteURL {
+		t.Fatal("shared wordmarks overrode event uploads")
+	}
 	if Resolve(&types.Conf{Tag: "unknown"}, "leading").Web() != "" {
 		t.Fatal("missing artwork falsely marked ready")
 	}

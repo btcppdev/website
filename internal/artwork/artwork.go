@@ -10,6 +10,11 @@ import (
 
 const Placeholder = "/static/img/rebrand/light-sketch-bg.avif"
 
+const (
+	StandardLogoBlack = "/static/img/logo_black.svg"
+	StandardLogoWhite = "/static/img/logo_white.svg"
+)
+
 type Images struct{ Original, AVIF string }
 
 func (a Images) Web() string {
@@ -36,7 +41,19 @@ func Resolve(conf *types.Conf, base string) Images {
 	if original != "" {
 		return Images{Original: original, AVIF: avif}
 	}
-	return Bundled(conf.Tag, base)
+	a := Bundled(conf.Tag, base)
+	if a.Web() != "" {
+		return a
+	}
+	// An event can use the shared wordmark until it has its own logo.
+	// Explicit uploads and bundled event logos always take precedence.
+	switch base {
+	case "logo-black":
+		return Images{Original: StandardLogoBlack}
+	case "logo-white":
+		return Images{Original: StandardLogoWhite}
+	}
+	return a
 }
 
 func Bundled(tag, base string) Images {
