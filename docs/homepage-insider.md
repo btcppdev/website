@@ -1,15 +1,19 @@
 # Homepage Insider section
 
-The section keeps the existing `insiderVisible` feature gate and links to
-`https://insider.btcpp.dev/`. Its visual reference is `https://beta.btcpp.dev/`,
-reviewed November 21, 2026: dark newsroom background, white Insider lockup,
-Montserrat headlines, newspaper body type, and orange links.
-It deliberately uses Insider's identity within the main site's light homepage.
-The logo sits at the bottom left, below the copy and episode preview.
+The homepage Insider section uses the News Hour poster’s chamfered frames,
+opposing corner brackets, warm ink on charcoal, and orange accents. Montserrat
+sets the headlines, Lora the reading copy, and system monospace the episode
+details. The tiles stack on narrow screens. The original poster and its grid
+are in the [News Hour checkpoint](../brand-assets/insider-styleguide/posters/checkpoints/news-hour-3x4-2026-12-09/).
 
-The original logo and Montserrat Latin font are copied from the Insider repo's
-`internal/insider/web/static/`. The logo keeps the same CSS crop as the beta
-masthead. The font's OFL license is in `static/fonts/OFL-Montserrat.txt`.
+The [full Insider site skin](../brand-assets/insider-skin/skin.css) and
+[poster tile kit](../brand-assets/nvh-kit/kit.css) are standalone stylesheets.
+The homepage applies the relevant rules within `.home-insider` so the other
+homepage sections retain their own typography and layout.
+
+The section uses the `insiderVisible` feature gate and links to
+`https://insider.btcpp.dev/`. The Insider logo retains the masthead crop and
+sits below the copy and episode preview. The font licenses are in `static/fonts/`.
 
 ## News Hour preview
 

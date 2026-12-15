@@ -6,12 +6,21 @@
   font-display: swap;
 }
 
-/* Insider's own newsroom identity, matching beta.btcpp.dev. */
+@font-face {
+  font-family: "Insider Lora";
+  src: url("../fonts/lora-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
 .home-shell > section.home-insider {
   --insider-ink: #f4f0e7;
   --insider-muted: #d1cdc4;
   --insider-accent: #ff8c50;
-  background: #050505;
+  --insider-paper: #111;
+  --insider-orange: #ff6719;
+  --insider-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  background: var(--insider-paper);
   color: var(--insider-ink);
   padding: var(--home-section-space) var(--home-inline-space);
   font-family: "Insider Montserrat", "Avenir Next", sans-serif;
@@ -40,24 +49,70 @@
 .home-insider__grid {
   display: grid;
   grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: var(--home-layout-gap);
+  align-items: stretch;
+  gap: 12px;
+}
+
+/* Diagonal cuts and opposite corner brackets from the News Hour tiles. */
+.home-insider__copy,
+.home-insider__episode {
+  --cut: 22px;
+  --frame: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut),
+      100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  padding: clamp(24px, 3vw, 40px);
+}
+
+.home-insider__copy::before,
+.home-insider__episode::before,
+.home-insider__copy::after,
+.home-insider__episode::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--insider-ink);
+  clip-path: var(--frame);
+  pointer-events: none;
+}
+
+.home-insider__copy::after,
+.home-insider__episode::after {
+  inset: 1.5px;
+  z-index: -1;
+  --bracket: linear-gradient(var(--insider-ink), var(--insider-ink));
+  background:
+    var(--bracket) left 8px top 8px / 14px 3px,
+    var(--bracket) left 8px top 8px / 3px 14px,
+    var(--bracket) right 8px bottom 8px / 14px 3px,
+    var(--bracket) right 8px bottom 8px / 3px 14px,
+    var(--insider-paper);
+  background-repeat: no-repeat;
+}
+
+.home-insider__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
 }
 
 .home-insider__copy h2 {
   margin: 0;
   color: var(--insider-ink);
-  font: 800 clamp(34px, 3.8vw, 48px) / 1.03 "Insider Montserrat", "Avenir Next", sans-serif;
-  letter-spacing: -.04em;
+  font: 800 clamp(34px, 3.8vw, 48px) / .94 "Insider Montserrat", "Avenir Next", sans-serif;
+  letter-spacing: -.05em;
 }
 
-.home-insider__copy h2 span { color: #ff6719; }
+.home-insider__copy h2 span { color: var(--insider-orange); }
 
 .home-insider__copy p {
   margin: var(--home-copy-gap) 0 var(--home-action-gap);
   max-width: 36ch;
   color: var(--insider-muted);
-  font: 20px / 1.45 "Times New Roman", Times, Georgia, serif;
+  font: 20px / 1.45 "Insider Lora", Georgia, "Times New Roman", serif;
 }
 
 .home-insider__link,
@@ -74,11 +129,11 @@
 }
 
 .home-insider__link { font-size: 16px; }
-.home-insider a:hover { color: #fff; }
+.home-insider a:hover { color: var(--insider-ink); }
 .home-insider a:focus-visible,
-.home-insider button:focus-visible { outline: 2px solid #ff8c50; outline-offset: 5px; }
+.home-insider button:focus-visible { outline: 2px solid var(--insider-accent); outline-offset: 5px; }
 
-.home-insider__episode { min-width: 0; margin: 0; }
+.home-insider__episode { margin: 0; }
 .home-insider__player { position: relative; background: #10100f; border: 1px solid #353430; }
 .home-insider__player video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
 
@@ -93,20 +148,25 @@
   border: 1px solid #89867e;
   padding: 10px 14px;
   background: #10100ff2;
-  color: #fff;
-  font: 600 13px / 1.2 "Insider Montserrat", sans-serif;
+  color: var(--insider-ink);
   cursor: pointer;
 }
 .home-insider__play[hidden] { display: none; }
-.home-insider__play:hover { border-color: #ff8c50; }
+.home-insider__play:hover { border-color: var(--insider-accent); }
 .home-insider__play [data-insider-play-icon] { font-family: sans-serif; }
 .home-insider__episode figcaption { padding-top: 16px; }
 .home-insider__episode h3 { margin: 0; color: var(--insider-ink); font: 700 16px / 1.35 "Insider Montserrat", sans-serif; }
-.home-insider__episode-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #b9b5ad; font-size: 12px; line-height: 1.4; }
+.home-insider__episode-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--insider-muted); }
+.home-insider__episode-meta,
+.home-insider__play {
+  font: 700 12px / 1.4 var(--insider-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
 .home-insider__episode-meta a { white-space: nowrap; gap: 5px; }
 
 @media (max-width: 760px) {
-  .home-insider__grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .home-insider__grid { grid-template-columns: minmax(0, 1fr); }
   .home-insider__copy h2 { max-width: 16ch; font-size: clamp(34px, 7vw, 44px); }
   .home-insider__copy p { max-width: 40ch; }
   .home-insider__logo { width: 192px; }

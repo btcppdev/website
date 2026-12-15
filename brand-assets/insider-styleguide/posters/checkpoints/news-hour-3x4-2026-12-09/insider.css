@@ -1,0 +1,220 @@
+/* bitcoin++ Insider — infographic styleguide
+   Cloned 2026-12-08 from https://beta.btcpp.dev/static/app.css?v=gift-reads-1
+   Verbatim sheets: source/app.css, source/mobile.css
+   Public pages override the light token set. This file defaults to that
+   public theme: black newsroom, warm type, orange signal. */
+
+@font-face{font-family:Montserrat;font-style:normal;font-weight:400 800;font-display:swap;src:url("fonts/montserrat-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Montserrat;font-style:normal;font-weight:400 800;font-display:swap;src:url("fonts/montserrat-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Newsreader;font-style:normal;font-weight:400 800;font-display:swap;src:url("fonts/newsreader-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Newsreader;font-style:normal;font-weight:400 800;font-display:swap;src:url("fonts/newsreader-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Newsreader;font-style:italic;font-weight:400 800;font-display:swap;src:url("fonts/newsreader-italic-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Newsreader;font-style:italic;font-weight:400 800;font-display:swap;src:url("fonts/newsreader-italic-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root {
+  /* Public theme. These are the values live pages actually paint. */
+  --paper: #050505;
+  --paper-bright: #10100f;
+  --ink: #f4f0e7;
+  --ink-soft: #d1cdc4;
+  --muted: #9b978f;
+  --rule: #353430;
+  --fog: #1a1a18;
+  --amber: #ff6719;
+  --amber-deep: #ff8c50;
+  --amber-soft: #592006;
+  --signal: #dfff73;
+
+  /* Light system underneath the public override. Kept for print sheets. */
+  --light-paper: #f3f0e7;
+  --light-paper-bright: #fffdf8;
+  --light-ink: #11110e;
+  --light-ink-soft: #34332d;
+  --light-muted: #6f6b61;
+  --light-rule: #c9c3b5;
+  --light-fog: #ddd7c9;
+  --light-amber: #efa91f;
+  --light-amber-deep: #9b5900;
+  --light-amber-soft: #f6d98f;
+
+  --display: Montserrat, "Avenir Next", Avenir, sans-serif;
+  --serif: "Times New Roman", Times, Georgia, serif;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --pad: 28px;
+  --measure: 1240px;
+  --shadow: 8px 8px 0 var(--amber-soft);
+  --shadow-signal: 10px 10px 0 var(--signal);
+}
+
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  text-rendering: optimizeLegibility;
+}
+::selection { background: var(--signal); color: #11110e; }
+a { color: inherit; }
+
+/* --- type --- */
+.kicker, .register, .meta, .chip, .stamp, .foot {
+  font-family: var(--mono);
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.kicker { font-size: 11px; color: var(--amber); }
+.display, h1, h2, h3 {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: -.05em;
+  line-height: .94;
+  margin: 0;
+}
+.dek, .serif { font-family: var(--serif); }
+.dek { font-size: 21px; line-height: 1.5; color: var(--ink-soft); }
+.muted { color: var(--muted); }
+
+/* --- rules and registers, the newspaper furniture --- */
+.rule { height: 1px; background: var(--rule); border: 0; }
+.rule-ink { height: 1px; background: var(--ink); border: 0; }
+.mast-rule { border: 0; border-bottom: 4px double var(--ink); }
+.register {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid var(--ink);
+  padding-top: 10px;
+  font-size: 9px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.register b { display: block; color: var(--amber-deep); font-size: 8px; letter-spacing: .15em; margin-bottom: 4px; }
+
+/* --- surfaces --- */
+.panel {
+  background: var(--paper-bright);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}
+.panel-ink {
+  background: var(--ink);
+  color: var(--paper);
+  border: 1px solid var(--ink);
+}
+.card {
+  background: var(--fog);
+  border: 1px solid var(--ink);
+  position: relative;
+  overflow: hidden;
+}
+.card-amber { background: var(--amber); color: #090909; border-color: var(--ink); }
+.offset { box-shadow: var(--shadow); }
+.offset-signal { box-shadow: var(--shadow-signal); }
+
+.stamp {
+  display: inline-block;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 9px 10px;
+  font-size: 9px;
+}
+.chip {
+  display: inline-block;
+  border: 1px solid var(--rule);
+  padding: 6px 8px;
+  font-size: 9px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.chip-signal { border-color: var(--signal); color: var(--signal); }
+.chip-amber { border-color: #c26b2f; color: #ff9d62; }
+
+.quote {
+  margin: 0;
+  padding: 27px 28px 25px 62px;
+  position: relative;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 27px;
+  line-height: 1.34;
+  letter-spacing: -.012em;
+}
+.quote:before {
+  content: "“";
+  position: absolute;
+  left: 19px;
+  top: 19px;
+  color: var(--amber);
+  font: 700 48px/.8 var(--serif);
+  font-style: normal;
+}
+
+/* --- a poster canvas. 1200×1600 is the 3:4 sheet used for Insider infographics. --- */
+.sheet {
+  width: 1200px;
+  min-height: 1600px;
+  margin: 0 auto;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 36px 40px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.sheet header { display: flex; flex-direction: column; gap: 10px; }
+.sheet h1 { font-size: 64px; max-width: 1040px; }
+.sheet .edition {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font: 700 11px/1 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.axis {
+  height: 6px;
+  background: var(--ink);
+  position: relative;
+}
+.tick {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+}
+.tick-amber { background: var(--amber); border-color: var(--amber); }
+.tick-signal { background: var(--signal); border-color: var(--signal); }
+.foot {
+  margin-top: auto;
+  padding-top: 13px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  justify-content: space-between;
+  color: #918c82;
+  font-size: 8px;
+  letter-spacing: .1em;
+}
+
+/* Light print sheet. Same type, the underlying paper palette. */
+.sheet-light {
+  --paper: var(--light-paper);
+  --paper-bright: var(--light-paper-bright);
+  --ink: var(--light-ink);
+  --ink-soft: var(--light-ink-soft);
+  --muted: var(--light-muted);
+  --rule: var(--light-rule);
+  --fog: var(--light-fog);
+  --amber: var(--light-amber);
+  --amber-deep: var(--light-amber-deep);
+  --amber-soft: var(--light-amber-soft);
+  background: var(--paper);
+  color: var(--ink);
+}

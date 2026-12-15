@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Quantum News Hour — 3×4 tile grid</title>
+  <link rel="stylesheet" href="insider.css">
+  <style>
+    /* Neo-Vectorheart: monochrome HUD linework on near-black, 45° chamfers, orange only as accent. */
+    :root { --paper: #111111; --ink: #f4f0e7; --hair: #f4f0e7; --dim: #5a5852; }
+    html, body { margin: 0; width: 1200px; height: 1600px; overflow: hidden; background: var(--paper); }
+
+    /* The poster is the grid: 3 tiles wide × 4 tall. Geometry: pad 12, gap 12 → 384 × 385 tiles. */
+    .grid {
+      position: absolute; inset: 0;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(3, 384px);
+      grid-template-rows: repeat(4, 385px);
+      gap: 12px;
+    }
+    .tile { position: relative; padding: 40px 34px; }
+    #hud { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+
+    .label { font: 800 14px/1 var(--mono); letter-spacing: .22em; text-transform: uppercase; color: var(--amber); }
+    .label.dim { color: var(--dim); }
+
+    /* r1c1 logo */
+    .logo .handle { margin-top: 26px; font: 800 16px/1 var(--mono); letter-spacing: .12em; white-space: nowrap; text-transform: uppercase; color: var(--ink); }
+    .logo { grid-column: 3; grid-row: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; }
+    .logo .lockup { width: 310px; height: 110px; overflow: hidden; position: relative; }
+    .logo .lockup img { position: absolute; width: 348px; height: 348px; left: -19px; top: -118px; }
+
+    /* r1c2 date */
+    .date .day { margin-top: 24px; font: 800 104px/.86 var(--display); letter-spacing: -.06em; }
+
+    /* r1c3 series — the one solid (white) tile */
+    .series { color: var(--ink); }
+    .series .bgfill { display: none; }
+    .series .bgfill { position: absolute; inset: 0; background: var(--ink);
+      clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 30px 100%, 0 calc(100% - 30px)); }
+    .series > *:not(.bgfill) { position: relative; }
+    .series .label { color: #111; }
+    .series .name { font: 800 52px/1 var(--display); letter-spacing: -.03em; text-transform: uppercase; }
+    .series .main h1 { margin: 22px 0 0 -8px; font-size: 248px; line-height: .8; letter-spacing: -.06em; white-space: nowrap; color: var(--ink); }
+    .series .bar { position: absolute; right: 64px; top: 52px; width: 120px; height: 10px; background: var(--amber);
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+
+    /* r2–3 c3 title, vertical, reads bottom to top */
+    .title { grid-column: 3; grid-row: 2 / 4; display: flex; align-items: center; justify-content: center; gap: 22px; padding: 0; }
+    .title .label, .title h1 { writing-mode: vertical-rl; transform: rotate(180deg); }
+    .title h1 { margin: 0; font-size: 168px; line-height: .8; letter-spacing: -.06em; white-space: nowrap; }
+
+    /* r4 c1–2 guest, 2 wide × 1 tall, under Adam */
+    .guest { grid-column: 1 / 3; grid-row: 4; padding: 52px 44px; }
+    .guest h2 { margin-top: 26px; font-size: 112px; line-height: .86; letter-spacing: -.06em; white-space: nowrap; }
+    .guest p { margin: 26px 0 0; font: 400 50px/1.1 var(--serif); color: var(--ink-soft); }
+
+    /* r4 c3 time */
+    .time { grid-column: 3; grid-row: 3; }
+    .date { grid-column: 3; grid-row: 2; }
+    .series { grid-column: 1 / 4; grid-row: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 44px; }
+    .time .when { margin-top: 24px; font: 800 128px/.86 var(--display); letter-spacing: -.06em; }
+    .time .when small { display: block; margin-top: 10px; font-size: 76px; color: var(--amber); letter-spacing: 0; }
+    .time .eu { position: absolute; left: 34px; bottom: 44px; font: 800 14px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ink); }
+    .time .handle { position: absolute; left: 34px; bottom: 44px; font: 800 14px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--ink); }
+
+    /* r2–3 c1–2 Adam, a 2×2 block */
+    .adam { grid-column: 1 / 3; grid-row: 2 / 4; padding: 0; overflow: hidden;
+      clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 30px 100%, 0 calc(100% - 30px)); }
+    .adam img {
+      position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+      width: 132%;
+      filter: grayscale(1) contrast(1.18) brightness(1.02);
+    }
+  </style>
+</head>
+<body>
+  <main class="grid">
+    <section class="tile logo"><div class="lockup"><img src="btcpp-insider-white.png" alt="bitcoin++ Insider Edition"></div><div class="handle">X / @btcinsider__</div></section>
+
+    <section class="tile date">
+      <div class="label">This Friday</div>
+      <div class="day">Fri<br>Dec 11</div>
+    </section>
+
+    <section class="tile series">
+      <div class="bgfill"></div>
+      <div class="name">Quantum News Hour</div>
+      <div class="main"><h1>SHRINCS</h1></div>
+      <div class="bar"></div>
+    </section>
+
+
+    <section class="tile adam"><svg id="hud-back" width="780" height="782" xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:0;top:0"></svg><img src="adam-back-cutout.png" alt="Adam Back"></section>
+
+    <section class="tile time">
+      <div class="label">Starts</div>
+      <div class="when">1 PM<small>EST</small></div>
+      <span class="eu">19h Central European Time</span>
+    </section>
+
+    <section class="tile guest">
+      <div class="label">Special guest</div>
+      <h2>Adam Back</h2>
+      <p>CEO of Blockstream</p>
+    </section>
+  </main>
+
+  <svg id="hud" width="1200" height="1600" xmlns="http://www.w3.org/2000/svg"></svg>
+
+  <script>
+  // Fit the X handle to the width of the logo's box above it (the drawn rectangle, not the PNG's padding).
+  (function(){
+    const h = document.querySelector('.logo .handle'), target = 308;
+    let fs = 16;
+    for (let i = 0; i < 60; i++) {
+      h.style.fontSize = fs + 'px';
+      const ls = parseFloat(getComputedStyle(h).letterSpacing) || 0;
+      const w = h.getBoundingClientRect().width - ls;   // drop trailing letter-spacing
+      if (Math.abs(w - target) < .5) break;
+      fs *= target / w;
+    }
+    h.style.marginRight = -(parseFloat(getComputedStyle(h).letterSpacing) || 0) + 'px';
+  })();
+  </script>
+  <script>
+  // Draw the HUD linework over the grid: chamfered hairline frames, corner brackets, tick rulers, crosshairs, readouts.
+  (function(){
+    const P = 12, G = 12, TW = 384, TH = 385, C = 30;
+    const INK = '#f4f0e7', DIM = '#5a5852', AMB = '#ff6719';
+    const x = c => P + c * (TW + G), y = r => P + r * (TH + G);
+    const rect = (c, r, cw, rh) => ({ X: x(c), Y: y(r), W: cw * TW + (cw - 1) * G, H: rh * TH + (rh - 1) * G });
+    let s = '';
+    const frame = ({X, Y, W, H}, stroke = INK) =>
+      s += `<path d="M${X} ${Y} H${X+W-C} L${X+W} ${Y+C} V${Y+H} H${X+C} L${X} ${Y+H-C} Z" fill="none" stroke="${stroke}" stroke-width="1.5"/>`;
+    const bracket = (px, py, dx, dy, c = INK, L = 16) =>
+      s += `<path d="M${px+dx*L} ${py} H${px} V${py+dy*L}" fill="none" stroke="${c}" stroke-width="3"/>`;
+    const ruler = (X, Y, n, c = DIM) => { for (let i = 0; i < n; i++) s += `<path d="M${X+i*7} ${Y} V${Y-(i%5?6:12)}" stroke="${c}" stroke-width="1.5"/>`; };
+    const cross = (cx, cy, c = DIM, r = 9) => s += `<path d="M${cx-r} ${cy} H${cx+r} M${cx} ${cy-r} V${cy+r}" stroke="${c}" stroke-width="1.5"/>`;
+    const text = (tx, ty, t, c = DIM, anchor = 'start') =>
+      s += `<text x="${tx}" y="${ty}" fill="${c}" text-anchor="${anchor}" style="font:800 11px ui-monospace,Menlo,monospace;letter-spacing:.16em">${t}</text>`;
+    const code = (X, Y, n) => { let o = X; for (let i = 0; i < n; i++) { const w = [2,2,4,1,3][i%5]; s += `<rect x="${o}" y="${Y}" width="${w}" height="14" fill="${DIM}"/>`; o += w + 3; } };
+    const slash = (X, Y, n, c = AMB) => { for (let i = 0; i < n; i++) s += `<path d="M${X+i*9} ${Y+12} L${X+i*9+12} ${Y}" stroke="${c}" stroke-width="3"/>`; };
+
+    const tiles = [
+      [2,3,1,1,'01 / INSIDER'], [2,1,1,1,'02 / DATE'], [0,0,3,1,'03 / SERIES'],
+      [0,1,2,2,'05 / GUEST.IMG'], [2,2,1,1,'06 / TIME'], [0,3,2,1,'07 / GUEST'],
+    ];
+    tiles.forEach(([c, r, cw, rh, id], i) => {
+      const t = rect(c, r, cw, rh);
+      frame(t);
+      bracket(t.X + 10, t.Y + 10, 1, 1, INK);
+      bracket(t.X + t.W - 10, t.Y + t.H - 10, -1, -1, INK);
+      text(t.X + t.W - 40, t.Y + t.H - 16, id, DIM, 'end');
+    });
+
+    // mast
+    let t = rect(2,3,1,1); ruler(t.X + 34, t.Y + t.H - 24, 14); text(t.X + 34, t.Y + 34 + 6, 'INSIDER.BTCPP.DEV');
+    // date
+    t = rect(2,1,1,1); code(t.X + 34, t.Y + t.H - 56, 16); cross(t.X + t.W - 40, t.Y + 52, INK);
+    // topic: register line, readouts, accent slashes
+    // time
+    t = rect(2,2,1,1); code(t.X + 34, t.Y + t.H - 96, 14); cross(t.X + t.W - 40, t.Y + 52, INK);
+    // guest block
+    t = rect(0,3,2,1); slash(t.X + t.W - 140, t.Y + 52, 8);
+    ruler(t.X + 44, t.Y + t.H - 30, 40);
+    // Adam: target ring on the head, gridlines, readouts
+    t = rect(0,1,2,2);
+    const mark = s.length;
+    const hx = t.X + t.W * 0.528, hy = t.Y + 314, R = 288;
+    s += `<circle cx="${hx}" cy="${hy}" r="${R}" fill="none" stroke="${DIM}" stroke-width="1"/>`;
+    s += `<path d="M${hx-R} ${hy} A${R} ${R} 0 0 1 ${hx} ${hy-R}" fill="none" stroke="${AMB}" stroke-width="3"/>`;
+    s += `<path d="M${t.X} ${hy} H${hx-R-12} M${hx+R+12} ${hy} H${t.X+t.W}" stroke="${DIM}" stroke-width="1"/>`;
+    s += `<path d="M${hx} ${t.Y} V${hy-R-12}" stroke="${DIM}" stroke-width="1"/>`;
+    text(t.X + 34, t.Y + 52, 'SUBJECT / ADAM BACK', INK);
+    text(t.X + 34, t.Y + 72, 'BLOCKSTREAM', DIM);
+    ruler(t.X + 34, t.Y + 110, 30, INK);
+    slash(t.X + t.W - 140, t.Y + 44, 8);
+    for (let k = 0; k < 6; k++) s += `<path d="M${t.X + t.W - 34} ${t.Y + 140 + k*22} h-${k%2?10:22}" stroke="${INK}" stroke-width="1.5"/>`;
+
+    // everything drawn for Adam's tile sits behind his cutout
+    document.getElementById('hud-back').innerHTML = `<g transform="translate(${-t.X} ${-t.Y})">${s.slice(mark)}</g>`;
+    s = s.slice(0, mark);
+    document.getElementById('hud').innerHTML = s;
+  })();
+  </script>
+</body>
+</html>
