@@ -32,6 +32,11 @@ Generate a verifier and S256 challenge in the app under test, then open:
 http://localhost:8888/oauth/authorize?response_type=code&client_id=CLIENT_ID&redirect_uri=http%3A%2F%2F127.0.0.1%3A8765%2Fcallback&scope=profile%3Aself%3Aread%20offline_access&state=RANDOM_STATE&code_challenge=S256_CHALLENGE&code_challenge_method=S256
 ```
 
+Previously approved scopes are reused for a signed-in account. Requesting any
+new scope, revoking the connection, or supplying `prompt=consent` displays the
+approval screen again. Reuse never changes the granted scopes or reactivates a
+revoked connection. Revocation also invalidates outstanding authorization codes.
+
 After signing in and approving consent, verify `state` and `iss` on the exact
 registered redirect. Exchange the single-use code:
 

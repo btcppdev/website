@@ -196,6 +196,9 @@ func TestDatabaseSmokeOAuthAuthorizationCodeAndRefreshRotation(t *testing.T) {
 		_, _ = ctx.DB.Exec(context.Background(), `DELETE FROM oauth_clients WHERE id = $1::uuid`, client.ID)
 		_, _ = ctx.DB.Exec(context.Background(), `DELETE FROM people WHERE id = $1::uuid`, personID)
 	})
+	if err := UpsertOAuthConsent(ctx, personID, client.ID, client.AllowedScopes); err != nil {
+		t.Fatal(err)
+	}
 	codeHash := []byte("01234567890123456789012345678901")
 	if err := StoreOAuthAuthorizationCode(ctx, codeHash, &types.OAuthAuthorizationCode{
 		ClientDBID: client.ID, PersonID: personID, RedirectURI: client.RedirectURIs[0], Scopes: client.AllowedScopes,
@@ -253,6 +256,9 @@ func TestDatabaseSmokeOAuthPermissionEditing(t *testing.T) {
 		_, _ = ctx.DB.Exec(context.Background(), `DELETE FROM oauth_clients WHERE id = $1::uuid`, client.ID)
 		_, _ = ctx.DB.Exec(context.Background(), `DELETE FROM people WHERE id = $1::uuid`, personID)
 	})
+	if err := UpsertOAuthConsent(ctx, personID, client.ID, client.AllowedScopes); err != nil {
+		t.Fatal(err)
+	}
 	codeHash := []byte("01234567890123456789012345678901")
 	if err := StoreOAuthAuthorizationCode(ctx, codeHash, &types.OAuthAuthorizationCode{
 		ClientDBID: client.ID, PersonID: personID, RedirectURI: client.RedirectURIs[0], Scopes: client.AllowedScopes,

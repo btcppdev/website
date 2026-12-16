@@ -36,6 +36,7 @@ type oauthAuthorizationRequest struct {
 	State               string
 	CodeChallenge       string
 	CodeChallengeMethod string
+	Prompt              string
 }
 
 func OAuthServerMetadata(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {
@@ -78,6 +79,11 @@ func OAuthAuthorize(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 		}
 		http.Redirect(w, r, oauthAccountSetupURL(identity, next), http.StatusSeeOther)
 		return
+	}
+	if request.Prompt != "consent" {
+		if issueConsentedOAuthCode(w, r, ctx, request, client, scopes, identity.PersonID, true) {
+			return
+		}
 	}
 	csrf, err := ensureAuthMethodsCSRF(ctx, r)
 	if err != nil {
@@ -132,25 +138,40 @@ func OAuthAuthorizeDecision(w http.ResponseWriter, r *http.Request, ctx *config.
 		redirectOAuthAuthorization(w, r, request.RedirectURI, request.State, "", "access_denied", ctx.Env.GetURI())
 		return
 	}
+	issueConsentedOAuthCode(w, r, ctx, request, client, scopes, identity.PersonID, false)
+}
+
+// false means saved consent did not cover this request; show the consent form.
+func issueConsentedOAuthCode(w http.ResponseWriter, r *http.Request, ctx *config.AppContext, request oauthAuthorizationRequest, client *types.OAuthClient, scopes []string, personID string, reuse bool) bool {
 	code, codeHash, err := auth.GenerateOAuthAuthorizationCode()
 	if err != nil {
 		http.Error(w, "Unable to issue authorization.", http.StatusInternalServerError)
-		return
+		return true
 	}
-	if err := getters.StoreOAuthAuthorizationCode(ctx, codeHash, &types.OAuthAuthorizationCode{
-		ClientDBID: client.ID, PersonID: identity.PersonID, RedirectURI: request.RedirectURI,
+	issued, err := getters.StoreConsentedOAuthCode(ctx, codeHash, &types.OAuthAuthorizationCode{
+		ClientDBID: client.ID, PersonID: personID, RedirectURI: request.RedirectURI,
 		Scopes: scopes, CodeChallenge: request.CodeChallenge,
 		ExpiresAt: time.Now().Add(auth.OAuthAuthorizationCodeTTL),
-	}); err != nil {
+	}, reuse)
+	if err != nil {
 		ctx.Err.Printf("store OAuth authorization code: %s", err)
 		http.Error(w, "Unable to issue authorization.", http.StatusInternalServerError)
-		return
+		return true
 	}
-	if err := getters.UpsertOAuthConsent(ctx, identity.PersonID, client.ID, scopes); err != nil {
-		ctx.Err.Printf("store OAuth consent: %s", err)
+	if !issued {
+		if !reuse {
+			http.Error(w, "Authorization changed; start again.", http.StatusBadRequest)
+			return true
+		}
+		return false
 	}
-	recordAuthAudit(ctx, r, identity.PersonID, "oauth_server", "oauth_authorization_approved", map[string]any{"client_id": client.ClientID, "scopes": scopes})
+	event := "oauth_authorization_approved"
+	if reuse {
+		event = "oauth_authorization_reused"
+	}
+	recordAuthAudit(ctx, r, personID, "oauth_server", event, map[string]any{"client_id": client.ClientID, "scopes": scopes})
 	redirectOAuthAuthorization(w, r, request.RedirectURI, request.State, code, "", ctx.Env.GetURI())
+	return true
 }
 
 func OAuthToken(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {
@@ -481,6 +502,7 @@ func validOAuthAuthorizationRequest(w http.ResponseWriter, r *http.Request, ctx 
 		ResponseType: r.FormValue("response_type"), Scope: r.FormValue("scope"),
 		State: r.FormValue("state"), CodeChallenge: r.FormValue("code_challenge"),
 		CodeChallengeMethod: r.FormValue("code_challenge_method"),
+		Prompt:              r.FormValue("prompt"),
 	}
 	client, err := getters.GetOAuthClient(ctx, request.ClientID)
 	if err != nil {
@@ -491,7 +513,7 @@ func validOAuthAuthorizationRequest(w http.ResponseWriter, r *http.Request, ctx 
 		http.Error(w, "Unknown OAuth client or redirect URI.", http.StatusBadRequest)
 		return request, nil, nil, false
 	}
-	if request.ResponseType != "code" || request.State == "" || request.CodeChallengeMethod != "S256" || !auth.ValidPKCEChallenge(request.CodeChallenge) {
+	if request.ResponseType != "code" || request.State == "" || request.CodeChallengeMethod != "S256" || !auth.ValidPKCEChallenge(request.CodeChallenge) || (request.Prompt != "" && request.Prompt != "consent") {
 		redirectOAuthAuthorization(w, r, request.RedirectURI, request.State, "", "invalid_request", ctx.Env.GetURI())
 		return request, nil, nil, false
 	}

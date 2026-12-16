@@ -128,6 +128,64 @@ func UpsertOAuthConsent(ctx *config.AppContext, personID, clientDBID string, sco
 	return nil
 }
 
+// StoreConsentedOAuthCode issues only the requested scopes. Reuse never grants
+// new permissions or revives revoked consent. Locking consent also serializes
+// issuance with revocation, which removes outstanding authorization codes.
+func StoreConsentedOAuthCode(ctx *config.AppContext, codeHash []byte, code *types.OAuthAuthorizationCode, reuse bool) (bool, error) {
+	if ctx == nil || ctx.DB == nil || code == nil || len(codeHash) != 32 || len(code.Scopes) == 0 {
+		return false, fmt.Errorf("OAuth authorization code data is required")
+	}
+	tx, err := ctx.DB.Begin(ctx.DatabaseContext())
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback(ctx.DatabaseContext())
+	var allowed []string
+	err = tx.QueryRow(ctx.DatabaseContext(), `SELECT allowed_scopes FROM oauth_clients WHERE id=$1::uuid AND revoked_at IS NULL AND $2=ANY(redirect_uris) FOR SHARE`, code.ClientDBID, code.RedirectURI).Scan(&allowed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, scope := range code.Scopes {
+		if !oauthScopePresent(allowed, scope) {
+			return false, nil
+		}
+	}
+	if reuse {
+		var scopes []string
+		err = tx.QueryRow(ctx.DatabaseContext(), `SELECT scopes FROM oauth_consents WHERE person_id=$1::uuid AND client_id=$2::uuid AND revoked_at IS NULL FOR SHARE`, code.PersonID, code.ClientDBID).Scan(&scopes)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		for _, scope := range code.Scopes {
+			if !oauthScopePresent(scopes, scope) {
+				return false, nil
+			}
+		}
+	} else {
+		_, err = tx.Exec(ctx.DatabaseContext(), `INSERT INTO oauth_consents (person_id,client_id,scopes) VALUES ($1::uuid,$2::uuid,$3)
+		ON CONFLICT(person_id,client_id) DO UPDATE SET
+		scopes=CASE WHEN oauth_consents.revoked_at IS NULL THEN ARRAY(SELECT DISTINCT unnest(oauth_consents.scopes || EXCLUDED.scopes)) ELSE EXCLUDED.scopes END,
+		updated_at=now(),revoked_at=NULL`, code.PersonID, code.ClientDBID, code.Scopes)
+		if err != nil {
+			return false, err
+		}
+	}
+	_, err = tx.Exec(ctx.DatabaseContext(), `INSERT INTO oauth_authorization_codes(code_hash,client_id,person_id,redirect_uri,scopes,code_challenge,code_challenge_method,expires_at) VALUES($1,$2::uuid,$3::uuid,$4,$5,$6,'S256',$7)`, codeHash, code.ClientDBID, code.PersonID, code.RedirectURI, code.Scopes, code.CodeChallenge, code.ExpiresAt)
+	if err != nil {
+		return false, err
+	}
+	if err := tx.Commit(ctx.DatabaseContext()); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 func ListPersonOAuthConsents(ctx *config.AppContext, personID string) ([]*types.OAuthConsent, error) {
 	rows, err := ctx.DB.Query(ctx.DatabaseContext(), `
 		SELECT client.id::text, client.client_id, client.name, consent.scopes,
@@ -162,6 +220,9 @@ func RevokePersonOAuthConsent(ctx *config.AppContext, personID, clientDBID strin
 	defer tx.Rollback(ctx.DatabaseContext())
 	if _, err := tx.Exec(ctx.DatabaseContext(), `UPDATE oauth_consents SET revoked_at = coalesce(revoked_at, now()), updated_at = now() WHERE person_id = $1::uuid AND client_id = $2::uuid`, personID, clientDBID); err != nil {
 		return fmt.Errorf("revoke OAuth consent: %w", err)
+	}
+	if _, err := tx.Exec(ctx.DatabaseContext(), `DELETE FROM oauth_authorization_codes WHERE person_id=$1::uuid AND client_id=$2::uuid`, personID, clientDBID); err != nil {
+		return fmt.Errorf("revoke consent authorization codes: %w", err)
 	}
 	if _, err := tx.Exec(ctx.DatabaseContext(), `UPDATE oauth_access_tokens SET revoked_at = coalesce(revoked_at, now()) WHERE person_id = $1::uuid AND client_id = $2::uuid`, personID, clientDBID); err != nil {
 		return fmt.Errorf("revoke consent access tokens: %w", err)
@@ -209,6 +270,19 @@ func RedeemOAuthAuthorizationCode(ctx *config.AppContext, codeHash []byte, clien
 	var personID, storedClientID, storedRedirect, storedChallenge string
 	var scopes []string
 	var expiresAt time.Time
+	// Consent is locked before codes/tokens, matching revocation's lock order.
+	// A revoke either removes this code first or revokes the tokens we issue.
+	var consentScopes []string
+	err = tx.QueryRow(ctx.DatabaseContext(), `SELECT consent.scopes FROM oauth_consents consent
+	JOIN oauth_authorization_codes code ON code.person_id=consent.person_id AND code.client_id=consent.client_id
+	WHERE code.code_hash=$1 AND code.client_id=$2::uuid AND consent.revoked_at IS NULL AND code.scopes <@ consent.scopes
+	FOR SHARE OF consent`, codeHash, clientDBID).Scan(&consentScopes)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
 	err = tx.QueryRow(ctx.DatabaseContext(), `
 		UPDATE oauth_authorization_codes SET consumed_at = now()
 		WHERE code_hash = $1 AND consumed_at IS NULL AND expires_at > now()
@@ -272,8 +346,10 @@ func FindActiveOAuthAccessToken(ctx *config.AppContext, selector string) (*types
 			token.last_used_at, token.token_hash
 		FROM oauth_access_tokens token
 		JOIN oauth_clients client ON client.id = token.client_id
+		JOIN oauth_consents consent ON consent.client_id=token.client_id AND consent.person_id=token.person_id
 		WHERE token.selector = $1 AND token.revoked_at IS NULL
 			AND token.expires_at > now() AND client.revoked_at IS NULL AND token.scopes <@ client.allowed_scopes
+			AND consent.revoked_at IS NULL AND token.scopes <@ consent.scopes
 	`, selector).Scan(&token.ID, &token.ClientDBID, &token.ClientID, &token.PersonID,
 		&token.Scopes, &token.CreatedAt, &token.ExpiresAt, &token.LastUsedAt, &hash)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -314,6 +390,17 @@ func RotateOAuthRefreshToken(ctx *config.AppContext, refreshHash []byte, clientD
 	var scopes []string
 	var expiresAt time.Time
 	var consumedAt, revokedAt *time.Time
+	var consentScopes []string
+	err = tx.QueryRow(ctx.DatabaseContext(), `SELECT consent.scopes FROM oauth_consents consent
+	JOIN oauth_refresh_tokens token ON token.person_id=consent.person_id AND token.client_id=consent.client_id
+	WHERE token.token_hash=$1 AND token.client_id=$2::uuid AND consent.revoked_at IS NULL AND token.scopes <@ consent.scopes
+	FOR SHARE OF consent`, refreshHash, clientDBID).Scan(&consentScopes)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
 	err = tx.QueryRow(ctx.DatabaseContext(), `
 		SELECT id::text, family_id::text, client_id::text, person_id::text,
 			scopes, expires_at, consumed_at, revoked_at
