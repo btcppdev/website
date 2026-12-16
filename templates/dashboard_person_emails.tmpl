@@ -329,6 +329,7 @@
               <label for="api-token-scope-talks-write"><input id="api-token-scope-talks-write" type="checkbox" name="scopes" value="talks:write"><span><code>talks:write</code> Update talks you can edit</span></label>
               <label for="api-token-scope-schedule-write"><input id="api-token-scope-schedule-write" type="checkbox" name="scopes" value="schedule:write"><span><code>schedule:write</code> Manage conference schedules <small>Requires a current admin role.</small></span></label>
               <label for="api-token-scope-recordings-write"><input id="api-token-scope-recordings-write" type="checkbox" name="scopes" value="recordings:write"><span><code>recordings:write</code> Manage recording metadata <small>Requires a current admin role.</small></span></label>
+              {{ if .IsAccountsAdmin }}<label for="api-token-scope-sponsor-billing"><input id="api-token-scope-sponsor-billing" type="checkbox" name="scopes" value="sponsorships:billing:write"><span><code>sponsorships:billing:write</code> Sync sponsor billing and payment notices with Bitcoin++ accounts</span></label>{{ end }}
               {{ if .IsAccountsAdmin }}<label for="api-token-scope-shop-accounting-read"><input id="api-token-scope-shop-accounting-read" type="checkbox" name="scopes" value="shop:accounting:read"><span><code>shop:accounting:read</code> Read PII-free shop inventory and sales <small>Requires your current <code>accts-admin</code> permission.</small></span></label>{{ end }}
             </div>
           </fieldset>

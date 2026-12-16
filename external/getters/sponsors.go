@@ -314,7 +314,8 @@ func ListSponsorships(ctx *config.AppContext, confRef string) ([]*types.Sponsors
 		SELECT sponsorships.id::text, sponsorships.name,
 			coalesce(sponsorships.organization_id::text, ''), sponsorships.level,
 			sponsorships.label, sponsorships.status, sponsorships.is_vendor,
-			sponsorships.notes
+			sponsorships.notes, sponsorships.contract_usd_cents, sponsorships.billed_usd_cents,
+			sponsorships.received_usd_cents, sponsorships.billing_state
 		FROM sponsorships
 		`+where+`
 		ORDER BY sponsorships.level, sponsorships.name
@@ -350,6 +351,7 @@ func ListSponsorships(ctx *config.AppContext, confRef string) ([]*types.Sponsors
 			&sp.Status,
 			&sp.IsVendor,
 			&sp.Notes,
+			&sp.ContractUSDCents, &sp.BilledUSDCents, &sp.ReceivedUSDCents, &sp.BillingState,
 		); err != nil {
 			return nil, fmt.Errorf("scan sponsorship: %w", err)
 		}

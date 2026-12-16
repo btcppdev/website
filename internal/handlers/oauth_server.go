@@ -597,6 +597,7 @@ func oauthScopeDescriptions() map[string]string {
 		"insider:analytics":        "Read aggregate Insider publication analytics",
 		"insider:subscriber:read":  "Read your own Insider subscription, email preferences and payment receipts",
 		"insider:subscriber:write": "Cancel your own Insider renewal and change your email preferences",
+		"sponsorships:billing:write": "Manage sponsorship billing through the accounts service with accounts administrator permission",
 		"shop:accounting:read":     "Read PII-free shop inventory and sales data when you have accts-admin permission",
 		"offline_access":           "Stay connected when you are not actively using the app",
 		"newsletters:self:read":    "View newsletter preferences for your verified email addresses",

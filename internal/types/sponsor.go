@@ -124,6 +124,11 @@ type (
 		Status   string
 		IsVendor bool
 		Notes    string
+		// Accounting values are private and denominated in USD cents.
+		ContractUSDCents int64  `json:"-"`
+		BilledUSDCents   int64  `json:"-"`
+		ReceivedUSDCents int64  `json:"-"`
+		BillingState     string `json:"-"`
 	}
 
 	OrganizationMembership struct {

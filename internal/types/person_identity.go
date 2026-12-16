@@ -20,6 +20,7 @@ var APITokenScopes = []string{
 	"schedule:write",
 	"recordings:write",
 	"shop:accounting:read",
+	"sponsorships:billing:write",
 	"insider:read",
 	"insider:write",
 	"insider:review",

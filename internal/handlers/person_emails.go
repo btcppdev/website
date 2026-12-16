@@ -200,9 +200,9 @@ func DashboardAPITokenCreate(w http.ResponseWriter, r *http.Request, ctx *config
 	}
 	scopes := r.Form["scopes"]
 	if !validPersonalAPITokenScopes(scopes, viewer.IsAccountsAdmin()) {
-		if containsString(scopes, "shop:accounting:read") && !viewer.IsAccountsAdmin() {
-			recordAuthAudit(ctx, r, viewer.PersonID, "api_token", "api_token_creation_rejected", map[string]any{"reason": "accounts_admin_scope_required", "scope": "shop:accounting:read"})
-			redirectPersonEmails(w, r, "", "The accts-admin permission is required to create a shop accounting token.")
+		if restricted := accountsAPIScope(scopes); restricted != "" && !viewer.IsAccountsAdmin() {
+			recordAuthAudit(ctx, r, viewer.PersonID, "api_token", "api_token_creation_rejected", map[string]any{"reason": "accounts_admin_scope_required", "scope": restricted})
+			redirectPersonEmails(w, r, "", "The accts-admin permission is required to create an accounting service token.")
 			return
 		}
 		redirectPersonEmails(w, r, "", "Choose at least one valid API token scope.")
@@ -233,8 +233,17 @@ func DashboardAPITokenCreate(w http.ResponseWriter, r *http.Request, ctx *config
 	renderAccountSettings(w, r, ctx, viewer, plaintext, "", "")
 }
 
+func accountsAPIScope(scopes []string) string {
+	for _, scope := range scopes {
+		if scope == "shop:accounting:read" || scope == "sponsorships:billing:write" {
+			return scope
+		}
+	}
+	return ""
+}
+
 func validPersonalAPITokenScopes(scopes []string, isAccountsAdmin bool) bool {
-	return auth.ValidAPITokenScopes(scopes) && (isAccountsAdmin || !containsString(scopes, "shop:accounting:read"))
+	return auth.ValidAPITokenScopes(scopes) && (isAccountsAdmin || accountsAPIScope(scopes) == "")
 }
 
 func DashboardAPITokenRevoke(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {

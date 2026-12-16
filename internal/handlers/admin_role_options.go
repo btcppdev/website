@@ -15,6 +15,7 @@ func adminRoleOptions(confs []*types.Conf) []adminRoleOption {
 		{"insider-editor", "Insider editor", "Edit, schedule and publish all Insider content, manage contributors and deliveries, and grant complimentary access.", "services", false},
 		{"alerts-admin", "Alerts administrator", "Manage the release catalog, delivery retries and service health at alerts.btcpp.dev.", "services", false},
 		{"merch-admin", "Merch administrator", "Manage products, stock, orders, fulfillment and refunds. Receive new merch-sale emails.", "services", false},
+		{"global-sponsors", "Sponsorship manager", "Manage sponsorships, contracts and invoices in accounts.btcpp.dev.", "services", false},
 		{"accts-admin", "Accounts administrator", "Access accounts.btcpp.dev. Only nifty@btcpp.dev can grant this role.", "services", true},
 		{"global-volcoord", "Volunteer coordinator · all events", "Manage volunteer operations across all conferences.", "global", false},
 		{"global-staff", "Staff · all events", "Staff access across all conferences.", "global", false},

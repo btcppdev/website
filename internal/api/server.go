@@ -187,6 +187,9 @@ func Register(root *mux.Router, app *config.AppContext) {
 
 func (s *server) register(r *mux.Router) {
 	r.Use(s.middleware)
+	r.HandleFunc("/admin/sponsor-billing", s.sponsorBilling).Methods(http.MethodGet)
+	r.HandleFunc("/admin/sponsor-billing/{id}", s.sponsorBilling).Methods(http.MethodPut)
+	r.HandleFunc("/admin/sponsor-billing/{id}/settlement", s.sponsorBilling).Methods(http.MethodPost)
 	r.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		s.writeError(w, req, http.StatusNotFound, "not_found", "API resource not found.")
 	})
