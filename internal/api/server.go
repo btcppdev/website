@@ -21,6 +21,7 @@ import (
 	"btcpp-web/internal/auth"
 	"btcpp-web/internal/config"
 	"btcpp-web/internal/emails"
+	"btcpp-web/internal/paymenthealth"
 	"btcpp-web/internal/publicid"
 	"btcpp-web/internal/requestid"
 	"btcpp-web/internal/types"
@@ -33,6 +34,7 @@ import (
 const publicCacheControl = "public, max-age=60, stale-while-revalidate=300"
 
 type server struct {
+	loadPaymentHealth           func(context.Context, time.Time, time.Duration, string) (*paymenthealth.Report, error)
 	loadServiceClosure          func(context.Context, string) (*getters.ServiceClosurePlan, error)
 	listVerifiedPGPKeys         func(string) ([]*types.PersonPGPKey, error)
 	app                         *config.AppContext
@@ -86,6 +88,9 @@ type principalContextKey struct{}
 // Register installs API v1 before the website's broad conference routes.
 func Register(root *mux.Router, app *config.AppContext) {
 	s := &server{
+		loadPaymentHealth: func(ctx context.Context, at time.Time, window time.Duration, product string) (*paymenthealth.Report, error) {
+			return paymenthealth.Load(ctx, app.DB, at, window, product)
+		},
 		loadServiceClosure: func(ctx context.Context, service string) (*getters.ServiceClosurePlan, error) {
 			return getters.GetServiceClosurePlan(ctx, app, service)
 		},
@@ -190,6 +195,7 @@ func (s *server) register(r *mux.Router) {
 	r.HandleFunc("/admin/sponsor-billing", s.sponsorBilling).Methods(http.MethodGet)
 	r.HandleFunc("/admin/sponsor-billing/{id}", s.sponsorBilling).Methods(http.MethodPut)
 	r.HandleFunc("/admin/sponsor-billing/{id}/settlement", s.sponsorBilling).Methods(http.MethodPost)
+	r.HandleFunc("/admin/payment-health", s.paymentHealth).Methods(http.MethodGet)
 	r.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		s.writeError(w, req, http.StatusNotFound, "not_found", "API resource not found.")
 	})

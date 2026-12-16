@@ -149,6 +149,14 @@
             </div>
           </section>
 
+          <section id="payment-health" class="api-reference__section" data-docs-section>
+            <h2>Payment health</h2>
+            <p><code>GET /api/v1/admin/payment-health?window=24h&amp;product=all</code> requires <code>payments:monitor:read</code> and a current <code>global-admin</code> role. Windows are <code>1h</code>, <code>24h</code>, and <code>7d</code>.</p>
+            <p>Coverage version 2 includes tickets, mixed carts, merch and organization shops, Antarctica deposits and installments, Insider, Alerts, season passes, other service products, subscription invoices and upgrades, refunds, legacy paid ticket receipts, and hackathon contributions. Filter by product before applying the 50-item review limit.</p>
+            <p>Completion uses each checkout deadline or accepted installment due date. Refunded payments remain paid history. A subscription binding is not payment, and an unpaid status is not a verified invoice failure. Rates stay unknown where attempt history is incomplete. Reviews prioritize verified failures and paid orders awaiting activation or booking.</p>
+            <p>The endpoint is read-only, returns no customer PII, and uses private, no-store responses. Use the <code>flows</code> and <code>reviews</code> fields; legacy ticket-only fields remain for older apps. See the OpenAPI schema and API testing guide for timing and coverage details.</p>
+          </section>
+
           <section id="scopes" class="api-reference__section" data-docs-section>
             <h2>Scopes</h2>
             <div class="api-reference__scope-list">
@@ -160,6 +168,7 @@
               <div><code>schedule:write</code><p>Schedule talks when you administer the event.</p></div>
               <div><code>recordings:write</code><p>Manage event recording metadata.</p></div>
               <div><code>shop:accounting:read</code><p>Read PII-free shop inventory and sales. Only profiles with <code>accts-admin</code> can create or use this credential.</p></div>
+              <div><code>payments:monitor:read</code><p>Read checkout and receipt processing health. Requires a current <code>global-admin</code> role.</p></div>
               <div><code>offline_access</code><p>OAuth only: request a rotating refresh token.</p></div>
             </div>
           </section>

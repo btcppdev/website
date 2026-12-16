@@ -9,6 +9,7 @@ import (
 const APITokenVersion = "btcpp_v1"
 
 var APITokenScopes = []string{
+	"payments:monitor:read",
 	"identity:self:read",
 	"organizations:self:read",
 	"profile:self:read",
