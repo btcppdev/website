@@ -295,6 +295,14 @@
             </div>
             {{ if and (not .RevokedAt) (not .Expired) }}
             <div class="person-email-actions">
+              {{ if and $.IsAccountsAdmin .CanEnableSponsorBilling }}
+              <form method="POST" action="/dashboard/settings/api-tokens/sponsor-billing">
+                <input type="hidden" name="csrf" value="{{ $.AuthMethodsCSRF }}">
+                <input type="hidden" name="token_id" value="{{ .ID }}">
+                <button type="submit">Enable sponsor billing</button>
+                <small>Allow this token to update sponsorships and report payments.</small>
+              </form>
+              {{ end }}
               <form method="POST" action="/dashboard/settings/api-tokens/revoke">
                 <input type="hidden" name="csrf" value="{{ $.AuthMethodsCSRF }}">
                 <input type="hidden" name="token_id" value="{{ .ID }}">

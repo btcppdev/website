@@ -2146,6 +2146,9 @@ func Routes(app *config.AppContext) (http.Handler, error) {
 	r.HandleFunc("/dashboard/settings/api-tokens", func(w http.ResponseWriter, r *http.Request) {
 		DashboardAPITokenCreate(w, r, app)
 	}).Methods("POST")
+	r.HandleFunc("/dashboard/settings/api-tokens/sponsor-billing", func(w http.ResponseWriter, r *http.Request) {
+		DashboardAPITokenEnableSponsorBilling(w, r, app)
+	}).Methods("POST")
 	r.HandleFunc("/dashboard/settings/api-tokens/revoke", func(w http.ResponseWriter, r *http.Request) {
 		DashboardAPITokenRevoke(w, r, app)
 	}).Methods("POST")

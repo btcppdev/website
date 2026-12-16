@@ -73,6 +73,25 @@ func CreatePersonAPIToken(ctx *config.AppContext, personID, name, selector strin
 	return token, nil
 }
 
+// EnableTokenSponsorBilling adds one scope to an active accounting token. Only
+// a successful change returns a name, so retries send one security notice.
+func EnableTokenSponsorBilling(ctx *config.AppContext, personID, tokenID string) (string, error) {
+	var name string
+	err := ctx.DB.QueryRow(ctx.DatabaseContext(), `
+		UPDATE person_api_tokens
+		SET scopes = array_append(scopes, 'sponsorships:billing:write'), updated_at = now()
+		WHERE id = $1::uuid AND person_id = $2::uuid AND revoked_at IS NULL AND expires_at > now()
+		  AND 'shop:accounting:read' = ANY(scopes)
+		  AND NOT ('sponsorships:billing:write' = ANY(scopes))
+		  AND EXISTS (SELECT 1 FROM people_roles WHERE person_id = $2::uuid AND scope = 'accts' AND position = 'admin')
+		RETURNING name
+	`, tokenID, personID).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
+}
+
 func RevokePersonAPIToken(ctx *config.AppContext, personID, tokenID string) (*types.PersonAPIToken, error) {
 	token := &types.PersonAPIToken{}
 	var selector string

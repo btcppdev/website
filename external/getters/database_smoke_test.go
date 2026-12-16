@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -596,6 +597,56 @@ func TestDatabaseSmokeAPITokenCredential(t *testing.T) {
 	}
 	if active, err := FindActiveAPIToken(ctx, "selector-"+suffix); err != nil || active != nil {
 		t.Fatalf("active API token after revoke = %+v, %v", active, err)
+	}
+}
+
+func TestDatabaseSmokeSponsorBillingTokenUpgrade(t *testing.T) {
+	ctx := databaseSmokeContext(t)
+	suffix := databaseSmokeSuffix()
+	personID, err := CreateSpeaker(ctx, SpeakerInput{Name: "Token Upgrade " + suffix, Email: "token-upgrade-" + suffix + "@example.test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = ctx.DB.Exec(context.Background(), "DELETE FROM people WHERE id::text = $1", personID) })
+	digest := bytes.Repeat([]byte{17}, 32)
+	newToken := func(label string, scopes []string) *types.PersonAPIToken {
+		t.Helper()
+		token, err := CreatePersonAPIToken(ctx, personID, label, label+"-"+suffix, digest, scopes, time.Now().Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	upgrade := func(owner, id, want string) {
+		t.Helper()
+		name, err := EnableTokenSponsorBilling(ctx, owner, id)
+		if err != nil || name != want {
+			t.Fatalf("upgrade returned %q, %v; want %q", name, err, want)
+		}
+	}
+	token := newToken("accounts", []string{"shop:accounting:read", "profile:self:read"})
+	upgrade(personID, token.ID, "")
+	if err := UpdateSpeakerRoles(ctx, personID, []string{"accts-admin"}); err != nil {
+		t.Fatal(err)
+	}
+	upgrade("00000000-0000-4000-8000-000000000001", token.ID, "")
+	upgrade(personID, newToken("personal", []string{"profile:self:read"}).ID, "")
+	revoked := newToken("revoked", []string{"shop:accounting:read"})
+	if _, err := RevokePersonAPIToken(ctx, personID, revoked.ID); err != nil {
+		t.Fatal(err)
+	}
+	upgrade(personID, revoked.ID, "")
+	expired := newToken("expired", []string{"shop:accounting:read"})
+	if _, err := ctx.DB.Exec(ctx.DatabaseContext(), "UPDATE person_api_tokens SET created_at=now()-interval '2 days', expires_at=now()-interval '1 day' WHERE id=$1::uuid", expired.ID); err != nil {
+		t.Fatal(err)
+	}
+	upgrade(personID, expired.ID, "")
+	upgrade(personID, token.ID, token.Name)
+	upgrade(personID, token.ID, "")
+	active, err := FindActiveAPIToken(ctx, "accounts-"+suffix)
+	if err != nil || active == nil || active.Token.ID != token.ID || !active.Token.ExpiresAt.Equal(token.ExpiresAt) || !bytes.Equal(active.TokenHash, digest) ||
+		!slices.Equal(active.Token.Scopes, []string{"shop:accounting:read", "profile:self:read", "sponsorships:billing:write"}) {
+		t.Fatal("upgrade did not preserve the existing token, grants and expiry", err)
 	}
 }
 

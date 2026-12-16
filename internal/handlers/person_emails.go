@@ -15,6 +15,7 @@ import (
 	"btcpp-web/internal/emails"
 	"btcpp-web/internal/helpers"
 	"btcpp-web/internal/types"
+	"github.com/google/uuid"
 )
 
 func DashboardPersonEmails(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {
@@ -244,6 +245,46 @@ func accountsAPIScope(scopes []string) string {
 
 func validPersonalAPITokenScopes(scopes []string, isAccountsAdmin bool) bool {
 	return auth.ValidAPITokenScopes(scopes) && (isAccountsAdmin || accountsAPIScope(scopes) == "")
+}
+
+func DashboardAPITokenEnableSponsorBilling(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {
+	viewer := requirePersonIdentity(w, r, ctx)
+	if viewer == nil {
+		return
+	}
+	limitRequestBody(w, r, maxFormBodyBytes)
+	if err := r.ParseForm(); err != nil || !secureTokenEqual(ctx.Session.GetString(r.Context(), authMethodsCSRFKey), r.PostFormValue("csrf")) {
+		redirectPersonEmails(w, r, "", "The token request expired. Reload the page and try again.")
+		return
+	}
+	if !viewer.IsAccountsAdmin() {
+		http.Error(w, "The accts-admin role is required to enable sponsor billing.", http.StatusForbidden)
+		return
+	}
+	if !recentAuthentication(viewer) {
+		redirectPersonEmails(w, r, "", "Sign in again before enabling sponsor billing on a token.")
+		return
+	}
+	id, err := uuid.Parse(r.PostFormValue("token_id"))
+	if err != nil {
+		redirectPersonEmails(w, r, "", "Select an active accounting token.")
+		return
+	}
+	name, err := getters.EnableTokenSponsorBilling(ctx, viewer.PersonID, id.String())
+	if err != nil {
+		ctx.Err.Printf("enable API token sponsor billing: %s", err)
+		redirectPersonEmails(w, r, "", "Unable to update the token.")
+		return
+	}
+	if name == "" {
+		redirectPersonEmails(w, r, "", "No change was needed or the token is no longer eligible. Check its current permissions.")
+		return
+	}
+	recordAuthAudit(ctx, r, viewer.PersonID, "api_token", "api_token_scope_added", map[string]any{"credential_id": id.String(), "scope": "sponsorships:billing:write"})
+	sendAccountSecurityNotice(ctx, viewer.PersonID, identitySecurityEmail(viewer),
+		"Sponsor billing enabled on your bitcoin++ API token",
+		fmt.Sprintf("Sponsor billing was enabled on the API token %s.", markdownEmailText(name)), time.Now().UTC())
+	redirectPersonEmails(w, r, "Sponsor billing is enabled on "+name+". Accounts can keep using the saved token.", "")
 }
 
 func DashboardAPITokenRevoke(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {

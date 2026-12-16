@@ -401,8 +401,16 @@ func TestLoadTemplates(t *testing.T) {
 		t.Fatalf("non-accounts-admin settings exposed shop accounting scope: %s", settingsPage.String())
 	}
 	settingsPage.Reset()
-	if err := inlineTemplates.ExecuteTemplate(&settingsPage, "dashboard_person_emails.tmpl", &PersonEmailsPage{IsGlobalAdmin: true, IsAccountsAdmin: true}); err != nil {
+	accountingTokens := []*types.PersonAPIToken{
+		{ID: "existing", Scopes: []string{"shop:accounting:read"}},
+		{ID: "upgraded", Scopes: []string{"shop:accounting:read", "sponsorships:billing:write"}},
+		{ID: "unrelated", Scopes: []string{"profile:self:read"}},
+	}
+	if err := inlineTemplates.ExecuteTemplate(&settingsPage, "dashboard_person_emails.tmpl", &PersonEmailsPage{IsGlobalAdmin: true, IsAccountsAdmin: true, APITokens: accountingTokens}); err != nil {
 		t.Fatalf("render admin settings: %v", err)
+	}
+	if strings.Count(settingsPage.String(), `action="/dashboard/settings/api-tokens/sponsor-billing"`) != 1 {
+		t.Fatal("only the eligible accounting token should offer a billing upgrade")
 	}
 	for _, expected := range []string{
 		`value="shop:accounting:read"`,
@@ -414,8 +422,11 @@ func TestLoadTemplates(t *testing.T) {
 		}
 	}
 	settingsPage.Reset()
-	if err := inlineTemplates.ExecuteTemplate(&settingsPage, "dashboard_person_emails.tmpl", &PersonEmailsPage{}); err != nil {
+	if err := inlineTemplates.ExecuteTemplate(&settingsPage, "dashboard_person_emails.tmpl", &PersonEmailsPage{APITokens: accountingTokens}); err != nil {
 		t.Fatalf("render settings without Nostr key: %v", err)
+	}
+	if strings.Contains(settingsPage.String(), `action="/dashboard/settings/api-tokens/sponsor-billing"`) {
+		t.Fatal("non-admin account offered a token upgrade")
 	}
 	if !strings.Contains(settingsPage.String(), "data-nostr-link") {
 		t.Fatalf("unlinked Nostr settings omitted link action: %s", settingsPage.String())

@@ -2,6 +2,7 @@ package types
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 )
 
@@ -120,6 +121,11 @@ type PersonAPIToken struct {
 	Expired    bool
 	RevokedAt  *time.Time
 	UpdatedAt  time.Time
+}
+
+func (t PersonAPIToken) CanEnableSponsorBilling() bool {
+	return t.RevokedAt == nil && !t.Expired && slices.Contains(t.Scopes, "shop:accounting:read") &&
+		!slices.Contains(t.Scopes, "sponsorships:billing:write")
 }
 
 type AuthAuditEvent struct {
