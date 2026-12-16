@@ -400,6 +400,9 @@ func TestLoadTemplates(t *testing.T) {
 	if strings.Contains(settingsPage.String(), `value="shop:accounting:read"`) {
 		t.Fatalf("non-accounts-admin settings exposed shop accounting scope: %s", settingsPage.String())
 	}
+	if strings.Contains(settingsPage.String(), `value="payments:monitor:read"`) {
+		t.Fatal("non-global-admin settings exposed payment monitoring scope")
+	}
 	settingsPage.Reset()
 	accountingTokens := []*types.PersonAPIToken{
 		{ID: "existing", Scopes: []string{"shop:accounting:read"}},
@@ -416,6 +419,8 @@ func TestLoadTemplates(t *testing.T) {
 		`value="shop:accounting:read"`,
 		`for="oauth-scope-profile-write"`,
 		`id="oauth-scope-profile-write" type="checkbox" name="scopes"`,
+		`id="oauth-scope-payments-monitor-read" type="checkbox" name="scopes" value="payments:monitor:read"`,
+		`id="api-token-scope-payments-monitor-read" type="checkbox" name="scopes" value="payments:monitor:read"`,
 	} {
 		if !strings.Contains(settingsPage.String(), expected) {
 			t.Fatalf("admin account settings omitted %q: %s", expected, settingsPage.String())
