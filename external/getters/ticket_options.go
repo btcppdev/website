@@ -228,7 +228,7 @@ func reserveTicketCart(app *config.AppContext, conf *types.Conf, ticket *types.C
 	} else {
 		// Check every option against the same snapshot. Then account for the
 		// total cart against the event cap; never partially reserve a cart.
-		seen := map[string]bool{}
+		seen := map[string]uint{}
 		var cap uint
 		for _, t := range all {
 			if !t.Disabled && !t.Evergreen && t.Max > cap {
@@ -247,17 +247,17 @@ func reserveTicketCart(app *config.AppContext, conf *types.Conf, ticket *types.C
 				}
 			}
 			quoted := line.Ticket
-			if seen[line.TicketID] || line.Quantity == 0 || current == nil || quoted == nil ||
+			if line.Quantity == 0 || current == nil || quoted == nil ||
 				current.BasePrice != quoted.BasePrice || current.StandardPrice() != quoted.StandardPrice() ||
 				current.AllowDiscounts != quoted.AllowDiscounts || current.Evergreen != quoted.Evergreen ||
 				current.CardSurchargeBPS != quoted.CardSurchargeBPS || current.Currency != quoted.Currency ||
 				current.TicketKind != quoted.TicketKind || current.StripeTaxCode != quoted.StripeTaxCode {
 				return "", fmt.Errorf("ticket settings changed; please refresh checkout")
 			}
-			if inventory.Remaining(current, all, now) < line.Quantity {
+			seen[line.TicketID] += line.Quantity
+			if inventory.Remaining(current, all, now) < seen[line.TicketID] {
 				return "", fmt.Errorf("not enough %s tickets remain; please adjust your selection", line.Title)
 			}
-			seen[line.TicketID] = true
 		}
 	}
 	id := uuid.NewString()

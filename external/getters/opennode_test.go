@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"btcpp-web/internal/config"
 	"btcpp-web/internal/types"
@@ -103,6 +104,39 @@ func TestInitOpenNodeShopCheckoutUsesOrderTotalOutsideProduction(t *testing.T) {
 	}
 	if _, err := InitOpenNodeShopCheckout(ctx, order); err != nil {
 		t.Fatalf("InitOpenNodeShopCheckout: %s", err)
+	}
+}
+
+func TestInitOpenNodeServiceCheckoutReturnAndExpiry(t *testing.T) {
+	const successURL = "https://insider.example.test/checkout/complete?return_to=%2Fp%2Foriginal-article"
+	oldClient := openNodeHTTPClient
+	t.Cleanup(func() { openNodeHTTPClient = oldClient })
+	for _, tc := range []struct {
+		product string
+		ttl     uint
+	}{
+		{"insider.membership.monthly", 20},
+		{"insider.membership.annual", 20},
+		{"insider.article", 20},
+		{"other.service", uint(types.ShopCheckoutSessionTTL / time.Minute)},
+	} {
+		t.Run(tc.product, func(t *testing.T) {
+			openNodeHTTPClient = &http.Client{Transport: openNodeRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+				var payload types.OpenNodeRequest
+				if err := json.NewDecoder(req.Body).Decode(&payload); err != nil {
+					t.Fatal(err)
+				}
+				if payload.SuccessURL != successURL || payload.TTL != tc.ttl {
+					t.Fatalf("checkout return=%q TTL=%d; want %q, %d minutes", payload.SuccessURL, payload.TTL, successURL, tc.ttl)
+				}
+				return &http.Response{StatusCode: http.StatusCreated, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"data":{"id":"test-charge","hosted_checkout_url":"https://opennode.example.test/pay"}}`))}, nil
+			})}
+			app := &config.AppContext{Env: &types.EnvConfig{Host: "localhost", LocalExternal: "https://checkout.example.test", OpenNode: types.OpenNodeConfig{Key: "test-key", Endpoint: "https://opennode.example.test/v1"}}}
+			_, err := InitOpenNodeServiceCheckout(app, &ServicePaymentAttempt{ID: "test-attempt"}, &ServicePurchase{OrderID: "test-order", BuyerEmail: "reader@example.test"}, ServiceQuote{ProductCode: tc.product, Quantity: 1, TotalCents: 2100}, successURL)
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
 

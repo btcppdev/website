@@ -117,5 +117,8 @@ func processServiceFulfillment(ctx context.Context, app *config.AppContext, atte
 	if err = getters.CompleteExternalServiceFulfillment(app, purchase.OrderID); err != nil {
 		return finish("retry", err)
 	}
+	if err = getters.IssueInsiderTicketBenefit(app, job.Payment.AttemptID); err != nil {
+		return finish("retry", err)
+	}
 	return finish("accepted", nil)
 }

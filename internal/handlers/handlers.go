@@ -999,6 +999,10 @@ func Routes(app *config.AppContext) (http.Handler, error) {
 	api.Register(r, app)
 	registerEmailDirectory(r, app)
 	registerPublishingRoutes(r, app)
+	registerInsiderTipRoutes(r, app)
+	r.HandleFunc("/api/internal/insider/ticket-benefit", func(w http.ResponseWriter, r *http.Request) { ReadInsiderTicketBenefit(w, r, app) }).Methods(http.MethodPost)
+	r.HandleFunc("/insider/ticket-benefit/{ticket}", func(w http.ResponseWriter, r *http.Request) { RedeemInsiderTicketBenefit(w, r, app) }).Methods(http.MethodGet)
+	r.HandleFunc("/api/internal/insider/checkouts/{request}", func(w http.ResponseWriter, r *http.Request) { ReadInsiderCheckout(w, r, app) }).Methods(http.MethodGet)
 	r.HandleFunc("/api/internal/insider/contributors", func(w http.ResponseWriter, r *http.Request) { ListInsiderContributors(w, r, app) }).Methods(http.MethodGet)
 	r.HandleFunc("/api/internal/insider/subscriber-projections", func(w http.ResponseWriter, r *http.Request) {
 		ApplyInsiderSubscriberProjection(w, r, app)
@@ -6677,16 +6681,19 @@ func checkoutDefaultPaymentMethod(r *http.Request) string {
 	return "btc"
 }
 
-func validateCheckoutDiscountPrice(ctx *config.AppContext, conf *types.Conf, tixPrice uint, effectiveCode string, submittedDiscountPrice uint) (string, uint, error) {
+func validateCheckoutDiscountPrice(ctx *config.AppContext, conf *types.Conf, tixPrice uint, effectiveCode string, submittedDiscountPrice uint, buyer ...getters.InsiderDiscountBuyer) (string, uint, error) {
 	if strings.TrimSpace(effectiveCode) == "" {
 		if submittedDiscountPrice != tixPrice {
 			return "", tixPrice, fmt.Errorf("checkout price changed; please refresh and try again")
 		}
 		return "", tixPrice, nil
 	}
-	currentDiscountPrice, discount, err := getters.CalcDiscount(ctx, conf.Ref, effectiveCode, tixPrice, 1)
+	currentDiscountPrice, discount, err := getters.CalcDiscount(ctx, conf.Ref, effectiveCode, tixPrice, 1, buyer...)
 	if err != nil {
 		return "", tixPrice, err
+	}
+	if discount != nil && discount.InsiderBenefit {
+		return "", tixPrice, fmt.Errorf("Use the standard ticket checkout for your Insider benefit.")
 	}
 	if currentDiscountPrice != submittedDiscountPrice {
 		return "", currentDiscountPrice, fmt.Errorf("checkout price changed; please refresh and try again")
@@ -6752,7 +6759,7 @@ func HandleDiscount(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 	}
 	if effectiveCode != "" {
 		var discount *types.DiscountCode
-		discountPrice, discount, err = getters.CalcDiscount(ctx, conf.Ref, effectiveCode, tixPrice, 1)
+		discountPrice, discount, err = getters.CalcDiscount(ctx, conf.Ref, effectiveCode, tixPrice, 1, insiderDiscountBuyer(r, ctx, tix))
 		if discount != nil {
 			discountRef = discount.Ref
 		}
@@ -6841,7 +6848,9 @@ func HandleCheckout(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 		return
 	}
 	accountEmail := ""
+	accountPerson := ""
 	if identity != nil {
+		accountPerson = identity.PersonID
 		accountEmail = strings.TrimSpace(firstNonEmpty(identity.PrimaryEmail, identity.LoginEmail))
 	}
 
@@ -6886,7 +6895,7 @@ func HandleCheckout(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 		}
 		if effective != "" {
 			var discount *types.DiscountCode
-			discountPrice, discount, err = getters.CalcDiscount(ctx, conf.Ref, effective, tixPrice, 1)
+			discountPrice, discount, err = getters.CalcDiscount(ctx, conf.Ref, effective, tixPrice, 1, getters.InsiderDiscountBuyer{PersonID: accountPerson, StandardTicket: standardInsiderTicket(tix)})
 			if err != nil {
 				ctx.Err.Printf("/tix/%s/checkout discount not available: %s", tixSlug, err)
 				// Silent affiliate codes that fail validation
@@ -6904,6 +6913,7 @@ func HandleCheckout(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 			}
 		}
 		page := &TixFormPage{
+			PersonID:        accountPerson,
 			AccountEmail:    accountEmail,
 			Conf:            conf,
 			Offers:          offers,
@@ -6970,7 +6980,7 @@ func HandleCheckout(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 				http.Error(w, "Choose a payment method", http.StatusUnprocessableEntity)
 				return
 			}
-			form.CartLines, err = validateTicketCart(ctx, conf, tix, tixSlug, r.PostForm, &form)
+			form.CartLines, err = validateTicketCart(ctx, conf, tix, tixSlug, r.PostForm, &form, accountPerson)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 				return
@@ -6999,7 +7009,7 @@ func HandleCheckout(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 				return
 			}
 
-			discountRef, currentDiscountPrice, err := validateCheckoutDiscountPrice(ctx, conf, tixPrice, effectiveCode, form.DiscountPrice)
+			discountRef, currentDiscountPrice, err := validateCheckoutDiscountPrice(ctx, conf, tixPrice, effectiveCode, form.DiscountPrice, getters.InsiderDiscountBuyer{PersonID: accountPerson, StandardTicket: standardInsiderTicket(tix)})
 			if err != nil {
 				ctx.Err.Printf("/tix/%s/checkout discount revalidation failed: %s", tixSlug, err)
 				page := &TixFormPage{

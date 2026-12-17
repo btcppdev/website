@@ -1,7 +1,7 @@
 {{ if .Cart }}
 <div id="discount_result" name="hidden_stuffs" class="checkout-summary" data-ticket-cart-summary data-cart-error="{{ .Err }}">
   <div hidden>
-    {{ range .TicketOptions }}<span data-ticket-quote="{{ .Ticket.ID }}" data-btc="{{ .BTC }}" data-card="{{ .Card }}" data-original="{{ .Original }}"></span>{{ end }}
+    {{ range .TicketOptions }}<span data-ticket-quote="{{ .Ticket.ID }}" data-btc="{{ .BTC }}" data-card="{{ .Card }}" data-original="{{ .Original }}" data-first-ticket-only="{{ .InsiderBenefit }}" data-full-card="{{ .FullCard }}"></span>{{ end }}
   </div>
   <div class="checkout-summary__lines" data-ticket-cart-lines>
     {{ range .TicketOptions }}{{ if .Count }}<div><span>{{ .Ticket.Tier }} × {{ .Count }}</span><strong>{{ if eq $.PaymentMethod "card" }}{{ ticketCheckoutMoney .CardTotal $.Tix }}{{ else }}{{ ticketCheckoutMoney .BTCTotal $.Tix }}{{ end }}</strong></div>{{ end }}{{ end }}

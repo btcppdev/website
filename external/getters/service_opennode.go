@@ -20,6 +20,8 @@ import (
 var ErrServiceChargeReconciliation = errors.New("service charge needs provider reconciliation")
 var ErrServiceChargeConfiguration = errors.New("service charge provider is not configured")
 
+const insiderOpenNodeInvoiceTTLMinutes = 20
+
 // InitOpenNodeServiceCharge creates at most one charge per durable attempt. The
 // amount and buyer are loaded from central commerce, never from browser input.
 // This adapter grants no access; settlement must be independently verified.
@@ -53,13 +55,17 @@ func initOpenNodeServiceCharge(ctx context.Context, app *config.AppContext, pers
 	if servicebilling.IsAlertsProduct(attempt.ProductCode) {
 		description = "bitcoin++ alerts subscription - order " + attempt.OrderPublicID
 	}
+	ttl := 10
+	if strings.HasPrefix(attempt.ProductCode, "insider.") {
+		ttl = insiderOpenNodeInvoiceTTLMinutes
+	}
 	payload, err := json.Marshal(map[string]any{
 		"amount":   fmt.Sprintf("%d.%02d", attempt.TotalCents/100, attempt.TotalCents%100),
 		"currency": "USD", "description": description,
 		"customer_email": attempt.BuyerEmail, "order_id": attempt.ID, "auto_settle": false,
 		"callback_url": app.Env.GetURI() + "/callback/services/opennode",
 		"success_url":  app.Env.GetURI() + "/services/orders/" + url.PathEscape(attempt.OrderPublicID),
-		"ttl":          10,
+		"ttl":          ttl,
 	})
 	if err != nil {
 		return "", ErrServiceChargeReconciliation

@@ -144,8 +144,11 @@
       var qty = Number(input.value || 0);
       var quote = prices.get(row.getAttribute("data-ticket-option"));
       var price = quote ? Number(quote.getAttribute(attribute)) : 0;
-      total += price * qty;
-      row.querySelector("[data-ticket-unit-price]").textContent = money(price);
+      var firstOnly = quote && quote.getAttribute("data-first-ticket-only") === "true";
+      var fullPrice = quote ? Number(quote.getAttribute(attribute === "data-card" ? "data-full-card" : "data-original")) : 0;
+      var lineTotal = firstOnly && qty > 0 ? price + fullPrice * (qty - 1) : price * qty;
+      total += lineTotal;
+      row.querySelector("[data-ticket-unit-price]").textContent = money(price) + (firstOnly ? " first ticket · " + money(fullPrice) + " each additional" : "");
       row.classList.toggle("is-selected", qty > 0);
       row.querySelector("[data-ticket-minus]").disabled = qty <= 0;
       row.querySelector("[data-ticket-plus]").disabled = qty >= Number(input.max) || count >= 8;
@@ -155,7 +158,7 @@
         var label = document.createElement("span");
         var amount = document.createElement("strong");
         label.textContent = row.getAttribute("data-ticket-name") + " × " + qty;
-        amount.textContent = money(price * qty);
+        amount.textContent = money(lineTotal);
         line.append(label, amount);
         lines.appendChild(line);
       }

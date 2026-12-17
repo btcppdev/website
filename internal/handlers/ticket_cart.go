@@ -19,26 +19,39 @@ import (
 )
 
 type checkoutTicketOption struct {
-	Ticket      *types.ConfTicket
-	Remaining   uint
-	Maximum     uint
-	Count       uint
-	BTC         uint
-	Card        uint
-	Original    uint
-	DiscountRef string
+	InsiderBenefit bool
+	FullCard       uint
+	Ticket         *types.ConfTicket
+	Remaining      uint
+	Maximum        uint
+	Count          uint
+	BTC            uint
+	Card           uint
+	Original       uint
+	DiscountRef    string
 }
 
-func (o checkoutTicketOption) BTCTotal() uint  { return o.BTC * o.Count }
-func (o checkoutTicketOption) CardTotal() uint { return o.Card * o.Count }
+func (o checkoutTicketOption) BTCTotal() uint {
+	if o.InsiderBenefit && o.Count > 0 {
+		return o.BTC + o.Original*(o.Count-1)
+	}
+	return o.BTC * o.Count
+}
+func (o checkoutTicketOption) CardTotal() uint {
+	if o.InsiderBenefit && o.Count > 0 {
+		return o.Card + o.FullCard*(o.Count-1)
+	}
+	return o.Card * o.Count
+}
 
 type ticketCartPrice struct {
-	Currency    string
-	ID          string
-	BTC         uint
-	Card        uint
-	Original    uint
-	DiscountRef string
+	InsiderBenefit bool
+	Currency       string
+	ID             string
+	BTC            uint
+	Card           uint
+	Original       uint
+	DiscountRef    string
 }
 type ticketCartQuote struct {
 	Conference string
@@ -94,6 +107,15 @@ func populateTicketCart(app *config.AppContext, page *TixFormPage, inventory *ge
 		counts = map[string]uint{page.Tix.ID: page.Count}
 	}
 	var count uint
+	var personalCount uint
+	personalCode := false
+	if page.Discount != "" {
+		d, err := getters.FindDiscount(app, page.Discount)
+		if err != nil {
+			return err
+		}
+		personalCode = d != nil && d.InsiderBenefit
+	}
 	for _, ticket := range page.Conf.Tickets {
 		remaining := inventory.Remaining(ticket, page.Conf.Tickets, time.Now())
 		if ticket.Disabled || (remaining == 0 && counts[ticket.ID] == 0) {
@@ -104,19 +126,26 @@ func populateTicketCart(app *config.AppContext, page *TixFormPage, inventory *ge
 		}
 		option := checkoutTicketOption{Ticket: ticket, Remaining: remaining, Maximum: min(remaining, 8), Count: counts[ticket.ID], Original: ticket.StandardPrice() * 100}
 		option.BTC = option.Original
-		if ticket.DiscountsAllowed() {
+		if ticket.DiscountsAllowed() && (!personalCode || standardInsiderTicket(ticket)) {
 			page.CartHasDiscounts = true
 			code, label, err := resolveTicketDiscount(app, page.Conf, ticket, page.Discount, page.AffiliateCode, page.OfferCode)
 			if err != nil {
 				page.Err = err.Error()
 			} else if code != "" {
-				price, discount, err := getters.CalcDiscount(app, page.Conf.Ref, code, ticket.StandardPrice(), 1)
+				price, discount, err := getters.CalcDiscount(app, page.Conf.Ref, code, ticket.StandardPrice(), 1, getters.InsiderDiscountBuyer{PersonID: page.PersonID, StandardTicket: standardInsiderTicket(ticket)})
 				if err != nil {
 					if page.Discount != "" || page.OfferCode != "" {
 						page.Err = "This offer or discount code is not available."
 					}
 				} else {
 					option.BTC = price * 100
+					if discount != nil && discount.InsiderBenefit {
+						option.InsiderBenefit = true
+						if option.Count > 0 {
+							personalCount++
+						}
+						option.BTC = option.Original / 2
+					}
 					if discount != nil {
 						option.DiscountRef = discount.Ref
 					}
@@ -125,13 +154,24 @@ func populateTicketCart(app *config.AppContext, page *TixFormPage, inventory *ge
 			}
 		}
 		option.Card = cardSurchargePrice(option.BTC/100, ticket.CardSurchargeBPS) * 100
-		page.CartBTC += option.BTC * option.Count
-		page.CartCard += option.Card * option.Count
+		if option.BTC%100 != 0 {
+			bps := ticket.CardSurchargeBPS
+			if bps == 0 {
+				bps = 1000
+			}
+			option.Card = option.BTC + (option.BTC*bps+9999)/10000
+		}
+		option.FullCard = cardSurchargePrice(option.Original/100, ticket.CardSurchargeBPS) * 100
+		page.CartBTC += option.BTCTotal()
+		page.CartCard += option.CardTotal()
 		count += option.Count
 		page.TicketOptions = append(page.TicketOptions, option)
-		quote.Prices = append(quote.Prices, ticketCartPrice{Currency: ticket.Currency, ID: ticket.ID, BTC: option.BTC, Card: option.Card, Original: option.Original, DiscountRef: option.DiscountRef})
+		quote.Prices = append(quote.Prices, ticketCartPrice{InsiderBenefit: option.InsiderBenefit, Currency: ticket.Currency, ID: ticket.ID, BTC: option.BTC, Card: option.Card, Original: option.Original, DiscountRef: option.DiscountRef})
 	}
 	page.Count = count
+	if personalCount > 1 {
+		page.Err = "Your Insider discount applies to one standard ticket."
+	}
 	raw, err := json.Marshal(quote)
 	if err != nil {
 		return err
@@ -141,7 +181,7 @@ func populateTicketCart(app *config.AppContext, page *TixFormPage, inventory *ge
 	return nil
 }
 
-func validateTicketCart(app *config.AppContext, conf *types.Conf, tix *types.ConfTicket, slug string, values url.Values, form *types.TixForm) ([]types.TicketCartLine, error) {
+func validateTicketCart(app *config.AppContext, conf *types.Conf, tix *types.ConfTicket, slug string, values url.Values, form *types.TixForm, buyer ...string) ([]types.TicketCartLine, error) {
 	counts, err := ticketCartQuantities(values)
 	if err != nil {
 		return nil, err
@@ -166,6 +206,9 @@ func validateTicketCart(app *config.AppContext, conf *types.Conf, tix *types.Con
 		return nil, err
 	}
 	page := &TixFormPage{Conf: conf, Tix: tix, TixSlug: slug, Discount: form.Discount, AffiliateCode: form.AffiliateCode, OfferCode: form.OfferCode}
+	if len(buyer) == 1 {
+		page.PersonID = buyer[0]
+	}
 	if err = populateTicketCart(app, page, inventory, counts); err != nil {
 		return nil, err
 	}
@@ -178,7 +221,7 @@ func validateTicketCart(app *config.AppContext, conf *types.Conf, tix *types.Con
 		if option.Count == 0 {
 			continue
 		}
-		price := ticketCartPrice{Currency: option.Ticket.Currency, ID: option.Ticket.ID, BTC: option.BTC, Card: option.Card, Original: option.Original, DiscountRef: option.DiscountRef}
+		price := ticketCartPrice{InsiderBenefit: option.InsiderBenefit, Currency: option.Ticket.Currency, ID: option.Ticket.ID, BTC: option.BTC, Card: option.Card, Original: option.Original, DiscountRef: option.DiscountRef}
 		found := false
 		for _, old := range quoted.Prices {
 			if old == price {
@@ -200,7 +243,19 @@ func validateTicketCart(app *config.AppContext, conf *types.Conf, tix *types.Con
 		if kind == "" {
 			kind = types.TicketTypeGeneral
 		}
-		lines = append(lines, types.TicketCartLine{Ticket: option.Ticket, TicketID: option.Ticket.ID, Quantity: option.Count, UnitCents: unit, BaseCents: option.BTC, OriginalCents: option.Original, DiscountRef: option.DiscountRef, Title: option.Ticket.Tier, Kind: kind, Currency: option.Ticket.Currency})
+		line := types.TicketCartLine{Ticket: option.Ticket, TicketID: option.Ticket.ID, Quantity: option.Count, UnitCents: unit, BaseCents: option.BTC, OriginalCents: option.Original, DiscountRef: option.DiscountRef, Title: option.Ticket.Tier, Kind: kind, Currency: option.Ticket.Currency}
+		if option.InsiderBenefit && option.Count > 1 {
+			line.Quantity = 1
+			lines = append(lines, line)
+			line.Quantity = option.Count - 1
+			line.DiscountRef = ""
+			line.BaseCents = option.Original
+			line.UnitCents = option.Original
+			if form.PaymentMethod == "card" {
+				line.UnitCents = option.FullCard
+			}
+		}
+		lines = append(lines, line)
 		matched++
 	}
 	if int(matched) != len(counts) {
@@ -221,6 +276,7 @@ func handleTicketCartDiscount(w http.ResponseWriter, r *http.Request, app *confi
 		counts = map[string]uint{}
 	}
 	page := &TixFormPage{Conf: conf, Tix: tix, TixSlug: slug, Discount: r.Form.Get("Discount"), AffiliateCode: r.Form.Get("AffiliateCode"), OfferCode: r.Form.Get("OfferCode")}
+	page.PersonID = insiderDiscountBuyer(r, app, tix).PersonID
 	if err = populateTicketCart(app, page, inventory, counts); err != nil {
 		http.Error(w, "Unable to price tickets", http.StatusServiceUnavailable)
 		return

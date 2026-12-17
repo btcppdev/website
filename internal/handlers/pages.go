@@ -358,6 +358,7 @@ type HomeSponsor struct {
 }
 
 type TixFormPage struct {
+	PersonID         string
 	AccountEmail     string
 	SeasonOffers     []seasonLandingCard
 	HasSeasonPass    bool

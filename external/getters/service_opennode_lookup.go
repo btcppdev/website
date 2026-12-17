@@ -17,6 +17,10 @@ import (
 // OpenNodeServiceCharge is authenticated provider evidence. Looking up a charge
 // does not record payment or grant access; only Status == "paid" is final.
 type OpenNodeServiceCharge struct {
+	LightningInvoice struct {
+		Payreq    string `json:"payreq"`
+		ExpiresAt int64  `json:"expires_at"`
+	} `json:"lightning_invoice"`
 	HostedCheckoutURL string      `json:"hosted_checkout_url"`
 	ID                string      `json:"id"`
 	AttemptID         string      `json:"order_id"`
