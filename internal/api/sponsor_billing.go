@@ -98,7 +98,11 @@ func (s *server) sponsorBilling(w http.ResponseWriter, r *http.Request) {
 }
 func (s *server) billingCatalog(w http.ResponseWriter, r *http.Request) {
 	orgs := []billingOrg{}
-	agreements := []billingAgreement{}
+	type catalogAgreement struct {
+		billingAgreement
+		ConferenceYears []int `json:"conferenceYears"`
+	}
+	agreements := []catalogAgreement{}
 	rows, err := s.app.DB.Query(r.Context(), `SELECT id::text,name,COALESCE(NULLIF(billing_company,''),name),billing_address FROM organizations ORDER BY name,id`)
 	if err != nil {
 		s.internalError(w, r, "billing organizations", err)
@@ -118,14 +122,20 @@ func (s *server) billingCatalog(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "read billing organizations", err)
 		return
 	}
-	rows, err = s.app.DB.Query(r.Context(), `SELECT s.id::text,o.id::text,s.name,s.level,COALESCE(NULLIF(o.billing_company,''),o.name),o.billing_address,s.contract_usd_cents FROM sponsorships s JOIN organizations o ON o.id=s.organization_id WHERE s.archived_at IS NULL ORDER BY s.name,s.id`)
+	rows, err = s.app.DB.Query(r.Context(), `SELECT s.id::text,o.id::text,s.name,s.level,
+		COALESCE(NULLIF(o.billing_company,''),o.name),o.billing_address,s.contract_usd_cents,
+		ARRAY(SELECT DISTINCT EXTRACT(YEAR FROM c.start_date AT TIME ZONE 'UTC')::integer AS year
+		      FROM sponsorships_conferences sc JOIN conferences c ON c.id=sc.conference_id
+		      WHERE sc.sponsorship_id=s.id AND c.start_date IS NOT NULL ORDER BY year DESC)
+		FROM sponsorships s JOIN organizations o ON o.id=s.organization_id
+		WHERE s.archived_at IS NULL ORDER BY s.name,s.id`)
 	if err != nil {
 		s.internalError(w, r, "billing agreements", err)
 		return
 	}
 	for rows.Next() {
-		var a billingAgreement
-		if err = rows.Scan(&a.ID, &a.OrgID, &a.Name, &a.Kind, &a.Company, &a.Address, &a.ContractCents); err != nil {
+		var a catalogAgreement
+		if err = rows.Scan(&a.ID, &a.OrgID, &a.Name, &a.Kind, &a.Company, &a.Address, &a.ContractCents, &a.ConferenceYears); err != nil {
 			rows.Close()
 			s.internalError(w, r, "read agreement", err)
 			return
