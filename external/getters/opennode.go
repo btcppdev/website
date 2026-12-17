@@ -209,10 +209,14 @@ func InitOpenNodeServiceCheckout(ctx *config.AppContext, attempt *ServicePayment
 		Email: purchase.BuyerEmail, Quantity: float64(quote.Quantity), Currency: "USD",
 		ServiceAttemptID: attempt.ID, ServiceOrderID: purchase.OrderID,
 	}
+	ttl := uint(types.ShopCheckoutSessionTTL / time.Minute)
+	if strings.HasPrefix(quote.ProductCode, "insider.") {
+		ttl = insiderOpenNodeInvoiceTTLMinutes
+	}
 	request := &types.OpenNodeRequest{
 		Amount: float64(quote.TotalCents) / 100, Description: quote.Name, Currency: "USD",
 		CallbackURL: strings.TrimRight(ctx.Env.GetURI(), "/") + "/callback/opennode",
-		SuccessURL:  successURL, AutoSettle: false, TTL: uint(types.ShopCheckoutSessionTTL / time.Minute),
+		SuccessURL:  successURL, AutoSettle: false, TTL: ttl,
 		Metadata: metadata, NotifEmail: purchase.BuyerEmail, CustomerEmail: purchase.BuyerEmail,
 		// OpenNode receives the durable attempt as its merchant order key. If
 		// creation times out, a retry carries the same provider-visible key.

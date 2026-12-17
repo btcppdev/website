@@ -196,6 +196,14 @@ func TestServiceStripeEventPostgres(t *testing.T) {
 	if err = pool.QueryRow(ctx, `SELECT count(*) FROM service_fulfillment_jobs j JOIN service_payment_attempts a ON a.id=j.attempt_id JOIN service_purchase_requests r ON r.id=a.purchase_id WHERE r.person_id=$1`, person).Scan(&count); err != nil || count != 1 {
 		t.Fatal("fulfillment not deduplicated", count, err)
 	}
+	var attemptID string
+	if err = pool.QueryRow(ctx, `SELECT a.id::text FROM service_payment_attempts a JOIN service_purchase_requests r ON r.id=a.purchase_id WHERE r.person_id=$1`, person).Scan(&attemptID); err != nil {
+		t.Fatal(err)
+	}
+	settlement, err := buildInsiderSettlement(app, getters.VerifiedServicePayment{AttemptID: attemptID, Provider: "stripe", EventID: "funnel-correlation"})
+	if err != nil || settlement.CheckoutID != id {
+		t.Fatal("settlement lost subscription checkout attribution", settlement.CheckoutID, err)
+	}
 	// Exercise the actual database-backed worker after verified provider events,
 	// including an outage and retry, rather than testing HTTP transport alone.
 	var deliveries [][]byte

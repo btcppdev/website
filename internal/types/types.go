@@ -362,11 +362,12 @@ type (
 	}
 
 	DiscountCode struct {
-		Ref       string
-		CodeName  string
-		Discount  string // raw expression (e.g. "%50", "$10:50", "=25:70")
-		ConfRef   []string
-		UsesCount uint // current usage count from Notion
+		InsiderBenefit bool
+		Ref            string
+		CodeName       string
+		Discount       string // raw expression (e.g. "%50", "$10:50", "=25:70")
+		ConfRef        []string
+		UsesCount      uint // current usage count from Notion
 		// AffiliateEmail is set when the code is owned by a
 		// dashboard self-service affiliate. Webhooks read this
 		// to decide whether to record an AffiliateUsage row.

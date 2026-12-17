@@ -52,6 +52,9 @@ func TestOpenNodeServiceChargePostgres(t *testing.T) {
 				if payload["description"] != "Bitcoin++ service order "+purchase.PublicID || payload["amount"] != "12.34" || payload["currency"] != "USD" || payload["customer_email"] != email || payload["callback_url"] != "http://localhost:8898/callback/services/opennode" {
 					t.Error("trusted purchase data not preserved")
 				}
+				if payload["ttl"] != float64(20) {
+					t.Error("Insider invoice must request twenty minutes")
+				}
 				switch outcome {
 				case "redirect":
 					w.Header().Set("Location", "/must-not-follow")

@@ -128,6 +128,7 @@ func main() {
 	handlers.StartShopMaintenance(&app)
 	handlers.StartPrizePoolMonitor(&app)
 	handlers.StartServicePaymentReconciliation(&app)
+	handlers.StartInsiderTipReconciliation(&app)
 	handlers.StartServiceStripeReconciliation(&app)
 	handlers.StartServiceReceipts(&app)
 	handlers.StartAntarcticaWaitlist(&app)

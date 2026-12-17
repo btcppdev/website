@@ -98,7 +98,7 @@ func isCodeNameAvailable(ctx *config.AppContext, codeName string) (bool, error) 
 	return true, nil
 }
 
-func CalcDiscount(ctx *config.AppContext, confRef string, code string, tixPrice uint, count uint) (uint, *types.DiscountCode, error) {
+func CalcDiscount(ctx *config.AppContext, confRef string, code string, tixPrice uint, count uint, buyer ...InsiderDiscountBuyer) (uint, *types.DiscountCode, error) {
 	discount, err := FindDiscount(ctx, code)
 
 	if err != nil {
@@ -109,6 +109,11 @@ func CalcDiscount(ctx *config.AppContext, confRef string, code string, tixPrice 
 	if discount == nil {
 		return tixPrice * count, nil, fmt.Errorf("Discount code \"%s\" not found", code)
 	}
+	personal, err := validateInsiderDiscount(ctx, discount, confRef, count, buyer)
+	if err != nil {
+		return tixPrice * count, nil, err
+	}
+	discount.InsiderBenefit = personal
 
 	if err := validateSeasonDiscount(ctx, discount.Ref, confRef, count); err != nil {
 		return tixPrice * count, nil, err
@@ -280,7 +285,8 @@ func queryDiscountsPostgres(ctx *config.AppContext, label string, whereSQL strin
 	rows, err := ctx.DB.Query(ctx.DatabaseContext(), `
 		SELECT discounts.id::text, discounts.code_name::text, discounts.discount_expr,
 			discounts.uses_count, coalesce(discounts.affiliate_email::text, ''),
-			coalesce(conferences.id::text, '')
+			coalesce(conferences.id::text, ''),
+			discounts.insider_member_only
 		FROM discounts
 		LEFT JOIN discounts_conferences ON discounts_conferences.discount_id = discounts.id
 		LEFT JOIN conferences ON conferences.id = discounts_conferences.conference_id
@@ -306,6 +312,7 @@ func queryDiscountsPostgres(ctx *config.AppContext, label string, whereSQL strin
 			&usesCount,
 			&discount.AffiliateEmail,
 			&confRef,
+			&discount.InsiderBenefit,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("scan %s: %w", label, err)

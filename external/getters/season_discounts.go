@@ -74,7 +74,7 @@ func CreateSeasonFriendCode(app *config.AppContext, person string) (string, erro
 }
 func validateSeasonDiscount(app *config.AppContext, discount, conf string, count uint) error {
 	var exists, eligible bool
-	e := app.DB.QueryRow(app.DatabaseContext(), `SELECT EXISTS(SELECT 1 FROM season_friend_codes WHERE discount_id=$1),EXISTS(SELECT 1 FROM season_friend_codes f JOIN season_passes p ON p.id=f.pass_id JOIN conferences c ON c.id=$2 WHERE f.discount_id=$1 AND `+validSeasonPassSQL+` AND extract(year FROM c.start_date AT TIME ZONE coalesce(nullif(c.timezone,''),'UTC'))=2027 AND c.tag NOT ILIKE '%antarctica%' AND c.active AND c.publication_status='published')`, discount, conf).Scan(&exists, &eligible)
+	e := app.DB.QueryRow(app.DatabaseContext(), `SELECT EXISTS(SELECT 1 FROM season_friend_codes WHERE discount_id=$1),EXISTS(SELECT 1 FROM season_friend_codes f JOIN season_passes p ON p.id=f.pass_id JOIN conferences c ON c.id::text=$2 WHERE f.discount_id=$1 AND `+validSeasonPassSQL+` AND extract(year FROM c.start_date AT TIME ZONE coalesce(nullif(c.timezone,''),'UTC'))=2027 AND c.tag NOT ILIKE '%antarctica%' AND c.active AND c.publication_status='published')`, discount, conf).Scan(&exists, &eligible)
 	if e != nil {
 		return e
 	}

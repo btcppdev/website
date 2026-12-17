@@ -60,6 +60,7 @@ type insiderFulfillmentSnapshot struct {
 }
 
 type insiderSettlementEvent struct {
+	CheckoutID                string          `json:"checkout_id,omitempty"`
 	GiftLinkID                string          `json:"gift_link_id,omitempty"`
 	GiftQuantity              int             `json:"gift_quantity,omitempty"`
 	GiftIncludeBuyer          bool            `json:"gift_include_buyer,omitempty"`
@@ -94,9 +95,10 @@ type insiderSettlementEvent struct {
 }
 
 type insiderCheckoutResponse struct {
-	CheckoutURL string `json:"checkout_url"`
-	OrderID     string `json:"order_id"`
-	CheckoutID  string `json:"checkout_id,omitempty"`
+	InlineCheckout bool   `json:"inline_checkout,omitempty"`
+	CheckoutURL    string `json:"checkout_url"`
+	OrderID        string `json:"order_id"`
+	CheckoutID     string `json:"checkout_id,omitempty"`
 }
 
 // CreateInsiderCheckout is the narrow product adapter between Insider and
@@ -173,7 +175,7 @@ func CreateInsiderCheckout(w http.ResponseWriter, r *http.Request, app *config.A
 		return
 	}
 	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(insiderCheckoutResponse{CheckoutURL: checkoutURL, OrderID: purchase.PublicID})
+	_ = json.NewEncoder(w).Encode(insiderCheckoutResponse{CheckoutURL: checkoutURL, OrderID: purchase.PublicID, InlineCheckout: quote.Provider == "opennode" && (quote.ProductCode == "insider.article" || quote.ProductCode == "insider.membership.monthly" || quote.ProductCode == "insider.membership.annual")})
 }
 
 func resolveInsiderServiceQuote(request insiderCheckoutRequest, now time.Time) (getters.ServiceQuote, error) {
@@ -404,6 +406,11 @@ func buildInsiderSettlement(app *config.AppContext, payment getters.VerifiedServ
 	}
 	if purchase.Quote.RecurringInvoice {
 		event.QuotedAt = purchase.PaidAt.UTC()
+		// Correlate a verified invoice with the original subscription checkout.
+		// Insider uses this only for aggregate acquisition reporting.
+		if err := app.DB.QueryRow(app.DatabaseContext(), `SELECT coalesce((SELECT checkout_id::text FROM service_stripe_invoices WHERE order_id=$1),'')`, purchase.OrderID).Scan(&event.CheckoutID); err != nil {
+			return insiderSettlementEvent{}, err
+		}
 	}
 	return event, nil
 }
