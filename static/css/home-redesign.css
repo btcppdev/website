@@ -652,11 +652,25 @@ body.btcpp-home:has(.archive-rain) {
   padding: var(--home-card-pad);
 }
 
+.home-card__details {
+  min-width: 0;
+}
+
 .home-card__city {
   display: block;
   font-size: 28px;
   font-weight: 800;
   line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.home-card__location {
+  display: block;
+  margin-top: 8px;
+  color: var(--home-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
