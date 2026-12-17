@@ -76,20 +76,6 @@ func shopOriginRevisions(cart []*shopCartItem) map[string]int64 {
 	}
 	return out
 }
-func shopItemPickupEligible(item *shopCartItem, eventID string) bool {
-	if item == nil || item.Product == nil {
-		return false
-	}
-	if item.Product.FulfillmentOrganizationID == "" {
-		return item.Product.ProductType != types.MerchProductTypeBadgeCanvas || item.Product.AllowEventPickup
-	}
-	for _, id := range item.EligibleEvents {
-		if id == eventID {
-			return true
-		}
-	}
-	return false
-}
 
 type shopOriginGroup struct {
 	ID, Label string
@@ -203,11 +189,6 @@ func combineShopShippingRates(current []shopShippingBundle, group shopOriginGrou
 }
 func shopCheckoutTaxQuotes(app *config.AppContext, r *http.Request, cart []*shopCartItem, address *types.ShopAddress, shipping uint, fulfillment string) ([]*getters.TaxQuoteInput, uint, error) {
 	if fulfillment != types.ShopFulfillmentShip {
-		for _, item := range cart {
-			if !shopItemPickupEligible(item, r.FormValue("pickup_conf_id")) {
-				return nil, 0, fmt.Errorf("%s is not available for pickup at this event", item.Product.Name)
-			}
-		}
 		origin := &types.EasyshipSettings{Line1: address.Line1, Line2: address.Line2, City: address.City, Region: address.Region, PostalCode: address.PostalCode, CountryAlpha2: address.Country}
 		quote, e := shopStripeTaxQuote(cart, address, 0, "USD", origin)
 		if e != nil {

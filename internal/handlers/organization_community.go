@@ -119,7 +119,7 @@ func OrganizationApplicationCreate(w http.ResponseWriter, r *http.Request, ctx *
 	if !ok {
 		return
 	}
-	limitRequestBody(w, r, maxMultipartBodyBytes)
+	limitRequestBody(w, r, maxOrganizationLogoBodyBytes)
 	if err := r.ParseMultipartForm(maxUploadFileBytes); err != nil || !secureTokenEqual(ctx.Session.GetString(r.Context(), authMethodsCSRFKey), r.FormValue("csrf")) {
 		http.Error(w, "Invalid form", http.StatusBadRequest)
 		return
@@ -150,12 +150,8 @@ func OrganizationApplicationCreate(w http.ResponseWriter, r *http.Request, ctx *
 	}
 	for i, field := range []string{"LogoLightFile", "LogoDarkFile"} {
 		raw, contentType, ext, fileErr := readMultipartLogoFile(r, field)
-		if fileErr == http.ErrMissingFile {
-			http.Redirect(w, r, "/dashboard/orgs?error="+url.QueryEscape("Both light- and dark-background logos are required."), http.StatusSeeOther)
-			return
-		}
 		if fileErr != nil {
-			http.Redirect(w, r, "/dashboard/orgs?error="+url.QueryEscape("The logo upload could not be read."), http.StatusSeeOther)
+			http.Redirect(w, r, "/dashboard/orgs?error="+url.QueryEscape(organizationLogoUploadError(field, fileErr)), http.StatusSeeOther)
 			return
 		}
 		logoUploads[i].raw = raw

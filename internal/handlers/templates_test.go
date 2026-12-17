@@ -1137,6 +1137,11 @@ func TestLoadTemplates(t *testing.T) {
 			t.Fatalf("organization dashboard omitted %q: %s", want, organizationDashboard.String())
 		}
 	}
+	for name, page := range map[string]string{"proposal": organizationsDashboard.String(), "profile": organizationDashboard.String()} {
+		if !strings.Contains(page, `src="/static/js/organization-logo-preview.js" defer`) || strings.Count(page, `class="sponsor-logo-variant__preview `) != 2 {
+			t.Errorf("organization %s form missing logo previews", name)
+		}
+	}
 	for _, excluded := range []string{"Recognition from Signet Systems.", "Open Badge Studio with bitcoin++", "Issue in Studio with bitcoin++"} {
 		if strings.Contains(organizationDashboard.String(), excluded) {
 			t.Fatalf("organization dashboard still includes badge management %q: %s", excluded, organizationDashboard.String())

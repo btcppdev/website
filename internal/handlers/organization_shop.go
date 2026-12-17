@@ -29,7 +29,6 @@ type organizationShopPage struct {
 	Orders           []*getters.OrganizationShopOrder
 	Discounts        []types.OrganizationShopDiscount
 	Confs            []*types.Conf
-	Events           map[string]bool
 	Tab              string
 	Base             string
 	Operation        string
@@ -37,6 +36,10 @@ type organizationShopPage struct {
 	Payouts          *types.OrganizationShopPayoutProfile
 	PayoutsAvailable bool
 	FeeBPS           int
+}
+
+func (p *organizationShopPage) PickupReady(conf *types.Conf) bool {
+	return shopEventPickupOpenAt(conf, time.Now()) && shopEventPickupTaxAddressConfigured(conf)
 }
 
 func registerOrganizationShops(r *mux.Router, app *config.AppContext) {
@@ -94,7 +97,7 @@ func OrganizationShop(w http.ResponseWriter, r *http.Request, app *config.AppCon
 		return
 	}
 	workspace.CSRF = csrf
-	p := &organizationShopPage{OrganizationDashboardPage: workspace, FeeBPS: types.OrganizationShopFeeBPS, Org: org, Base: base, Tab: r.URL.Query().Get("tab"), Operation: uuid.NewString(), Events: map[string]bool{}, Flash: r.URL.Query().Get("saved")}
+	p := &organizationShopPage{OrganizationDashboardPage: workspace, FeeBPS: types.OrganizationShopFeeBPS, Org: org, Base: base, Tab: r.URL.Query().Get("tab"), Operation: uuid.NewString(), Flash: r.URL.Query().Get("saved")}
 	if p.Tab == "" {
 		p.Tab = "profile"
 	}
@@ -121,13 +124,6 @@ func OrganizationShop(w http.ResponseWriter, r *http.Request, app *config.AppCon
 				return
 			}
 			p.Product, e = getters.GetMerchProductByID(app, productID)
-			if e == nil {
-				var events []string
-				events, e = getters.OrganizationProductEvents(app, productID)
-				for _, event := range events {
-					p.Events[event] = true
-				}
-			}
 		} else {
 			p.Product = &types.MerchProduct{Currency: "USD", Symbol: "$", Status: "draft", ProductType: "apparel", RequiresShipping: true, OnlineEnabled: true}
 		}
@@ -159,6 +155,28 @@ func OrganizationShop(w http.ResponseWriter, r *http.Request, app *config.AppCon
 	if e = app.TemplateCache.ExecuteTemplate(w, "shop/organization.tmpl", p); e != nil {
 		app.Err.Printf("organization shop render: %s", e)
 	}
+}
+
+func organizationProductEventsFromForm(r *http.Request) (map[string]types.MerchProductEvent, error) {
+	events := map[string]types.MerchProductEvent{}
+	for _, id := range r.PostForm["event_ids"] {
+		events[id] = types.MerchProductEvent{POS: true, Pickup: !r.PostForm.Has("delivery_options")}
+	}
+	for _, id := range r.PostForm["pickup_event_ids"] {
+		opt := events[id]
+		opt.Pickup = true
+		for field, target := range map[string]*int{"pickup_limit_": &opt.Limit, "pickup_lead_days_": &opt.LeadDays} {
+			if raw := r.PostFormValue(field + id); raw != "" {
+				n, err := strconv.Atoi(raw)
+				if err != nil || n < 0 {
+					return nil, fmt.Errorf("use whole numbers for pickup limits and cutoff days")
+				}
+				*target = n
+			}
+		}
+		events[id] = opt
+	}
+	return events, nil
 }
 
 func organizationShopWorkspace(app *config.AppContext, id *auth.Identity, org *types.Org) (*OrganizationDashboardPage, error) {
@@ -244,7 +262,12 @@ func organizationShopSave(w http.ResponseWriter, r *http.Request, app *config.Ap
 		if e = normalizeMerchAdminPrices(r); e != nil {
 			break
 		}
-		in := getters.OrganizationProductInput{ID: r.FormValue("product_id"), MerchProductInput: merchProductInputFromForm(r), OnlineEnabled: r.FormValue("online_enabled") == "on", EventIDs: r.Form["event_ids"]}
+		in := getters.OrganizationProductInput{ID: r.FormValue("product_id"), MerchProductInput: merchProductInputFromForm(r), OnlineEnabled: r.FormValue("online_enabled") == "on"}
+		in.PickupOnly = r.Form.Has("delivery_options") && !in.RequiresShipping
+		in.Events, e = organizationProductEventsFromForm(r)
+		if e != nil {
+			break
+		}
 		var existing *types.MerchProduct
 		if in.ID != "" {
 			existing, e = getters.GetMerchProductByID(app, in.ID)
@@ -265,7 +288,6 @@ func organizationShopSave(w http.ResponseWriter, r *http.Request, app *config.Ap
 			break
 		}
 		in.Currency = "USD"
-		in.RequiresShipping = true
 		if r.FormValue("save_draft") == "1" {
 			in.Status = types.MerchProductStatusDraft
 		}

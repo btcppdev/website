@@ -89,7 +89,15 @@ func GetOrganizationSaleNotice(ctx *config.AppContext, id string) (*Organization
 	}
 	var rows pgx.Rows
 	if orderID != "" {
-		err = ctx.DB.QueryRow(ctx.DatabaseContext(), `SELECT public_id,currency FROM shop_orders WHERE id=$1 AND paid_at IS NOT NULL`, orderID).Scan(&n.Reference, &n.Currency)
+		err = ctx.DB.QueryRow(ctx.DatabaseContext(), `
+			SELECT public_id, currency, coalesce((
+				SELECT concat_ws(' · ', c.description, c.date_desc)
+				FROM shop_order_items i JOIN conferences c ON c.id = i.pickup_conference_id
+				WHERE i.order_id = $1 AND i.fulfillment_organization_id = $2 AND i.fulfillment_method = 'event_pickup'
+				LIMIT 1
+			), '')
+			FROM shop_orders WHERE id = $1 AND paid_at IS NOT NULL
+		`, orderID, n.OrganizationID).Scan(&n.Reference, &n.Currency, &n.Event)
 		if err == nil {
 			rows, err = ctx.DB.Query(ctx.DatabaseContext(), `SELECT product_name_snapshot,variant_label_snapshot,fulfillment_method,quantity,supplier_amount_cents
  FROM shop_order_items WHERE order_id=$1 AND fulfillment_organization_id=$2 ORDER BY created_at,id`, orderID, n.OrganizationID)

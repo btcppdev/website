@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="/static/css/site-chrome.css?v=20261121-ticker-colors">
     <link rel="stylesheet" href="/static/css/btcpp-redesign.css?v=20261121-no-eyebrows">
-    <link rel="stylesheet" href="/static/css/shop.css?v=20261121-no-eyebrows">
+    <link rel="stylesheet" href="/static/css/shop.css?v=20261217-pickup">
     <link rel="stylesheet" href="/static/css/site-navigation.css?v=20261121-stable-header">
   <link rel="stylesheet" href="/static/css/site-controls.css?v=20261121-header-orange">
 </head>
@@ -20,23 +20,33 @@
       <section class="shop-item__details">
         <h1>{{ .Product.Name }}</h1>
         {{ template "shop_product_organization" .Product }}
-        {{ if .Product.OrganizationName }}<p class="shop-supplier-note">Sold by bitcoin++. Shipped by {{ .Product.OrganizationName }}.</p>{{ end }}
+        {{ if .Product.OrganizationName }}<p class="shop-supplier-note">Sold by bitcoin++.{{ if and .Product.RequiresShipping .Product.CanSellOnline }} Shipped by {{ .Product.OrganizationName }}.{{ end }}</p>{{ end }}
         <div class="shop-price">
           {{ template "shop_product_price" .Product }}
         </div>
         <p>{{ .Product.Description }}</p>
-        <p class="shop-canvas-note">Shipping and tax are additional. Prices refresh at checkout.</p>
+        {{ if and .Product.CanSellOnline .PickupConfs }}
+        <div class="shop-pickup-events">
+          <strong>{{ if .PickupOnly }}Event pickup only{{ else }}Free event pickup available{{ end }}</strong>
+          {{ range .PickupConfs }}
+          <p>{{ .Desc }} · {{ .DateDesc }}{{ with index $.Product.Events .Ref }}{{ with .Cutoff }}<br>Order by {{ .UTC.Format "Jan 2, 2006 at 15:04 UTC" }} or before ticket sales close, whichever comes first.{{ end }}{{ end }}</p>
+          {{ end }}
+          <small>Choose your event at checkout. Collect your order at the merch desk.</small>
+        </div>
+        {{ end }}
+        {{ if .Product.CanSellOnline }}<p class="shop-canvas-note">{{ if .PickupOnly }}Tax is calculated at checkout. No shipping available.{{ else }}Shipping and tax are additional. Prices refresh at checkout.{{ end }}</p>{{ end }}
         {{ if and (eq .Product.ProductType "badge_canvas") (not .CanvasSignedIn) }}
         <a class="shop-button is-primary" href="/login?next=/shop/{{ .Product.Slug }}">Sign in to choose your badge →</a>
         {{ else if and (eq .Product.ProductType "badge_canvas") (not .CanvasBadges) }}
         <div class="shop-empty">You don't have any issued Badge Studio badges to print yet. Your badges will appear here once issued.</div>
+        {{ else if not .Product.CanSellOnline }}<p>Available at selected bitcoin++ events.</p>
+        {{ else if .Unavailable }}<div class="shop-empty">No pickup events are currently available for this item.</div>
         {{ else if merchProductSoldOut .Product }}
         <div class="shop-sold-out-panel">
           <strong>Sold out</strong>
           <span>This item is out of stock right now.</span>
         </div>
-        {{ else if not .Product.CanSellOnline }}<p>Available at selected bitcoin++ events.</p>
-{{ else if .Product.Variants }}
+        {{ else if .Product.Variants }}
         <form method="POST" action="/shop/cart/add" class="shop-buy-box">
           <input type="hidden" name="redirect" value="/shop/cart">
           {{ if eq .Product.ProductType "badge_canvas" }}
@@ -64,8 +74,8 @@
         <div class="shop-empty">This item needs a variant before it can be sold.</div>
         {{ end }}
         <div class="shop-facts">
-          {{ if .Product.RequiresShipping }}<span>📦 ships worldwide</span>{{ end }}
-          {{ if and .Product.AllowEventPickup .PickupConf }}<span>free event pickup</span>{{ end }}
+          {{ if and .Product.RequiresShipping .Product.CanSellOnline }}<span>📦 ships worldwide</span>{{ end }}
+          {{ if and .Product.CanSellOnline .PickupConfs }}<span>free event pickup</span>{{ end }}
           <span>₿ bitcoin or card</span>
         </div>
       </section>

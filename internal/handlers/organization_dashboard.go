@@ -20,6 +20,28 @@ import (
 
 const organizationInviteLinkSessionKey = "organization_invite_link"
 
+// Organization forms take two logos, each with the usual per-file limit.
+const maxOrganizationLogoBodyBytes = maxMultipartBodyBytes + maxUploadFileBytes
+
+func organizationLogoUploadError(field string, err error) string {
+	logo := "The dark logo for light backgrounds"
+	if field == "LogoDarkFile" {
+		logo = "The light logo for dark backgrounds"
+	}
+	switch {
+	case errors.Is(err, http.ErrMissingFile):
+		return logo + " is required."
+	case errors.Is(err, errUploadTooLarge):
+		return logo + " must be 10 MB or smaller."
+	case errors.Is(err, errEmptyImage):
+		return logo + " is empty. Choose a different file."
+	case errors.Is(err, errInvalidSVG):
+		return logo + " couldn't be used. Export a plain SVG without scripts or embedded HTML, or choose a PNG."
+	default:
+		return logo + " couldn't be read. Choose a PNG, JPEG, GIF, WebP or SVG file."
+	}
+}
+
 type OrganizationDashboardIndexPage struct {
 	Memberships           []*types.OrganizationMembership
 	Directory             []*types.OrganizationDirectoryEntry
@@ -546,7 +568,7 @@ func OrganizationDashboardProfileUpdate(w http.ResponseWriter, r *http.Request, 
 	if !ok {
 		return
 	}
-	limitRequestBody(w, r, maxMultipartBodyBytes)
+	limitRequestBody(w, r, maxOrganizationLogoBodyBytes)
 	if err := r.ParseMultipartForm(maxUploadFileBytes); err != nil || !secureTokenEqual(ctx.Session.GetString(r.Context(), authMethodsCSRFKey), r.FormValue("csrf")) {
 		http.Error(w, "Invalid form", http.StatusBadRequest)
 		return
@@ -578,7 +600,7 @@ func OrganizationDashboardProfileUpdate(w http.ResponseWriter, r *http.Request, 
 			continue
 		}
 		if fileErr != nil {
-			http.Redirect(w, r, destination+"?error="+url.QueryEscape("The logo upload could not be read."), http.StatusSeeOther)
+			http.Redirect(w, r, destination+"?error="+url.QueryEscape(organizationLogoUploadError(field, fileErr)), http.StatusSeeOther)
 			return
 		}
 		logoURL, uploadErr := uploadSponsorDashboardLogo(ctx, raw, contentType, ext)

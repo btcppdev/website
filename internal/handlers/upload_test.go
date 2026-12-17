@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"mime/multipart"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -118,6 +119,62 @@ func TestReadMultipartLogoFileAcceptsSVG(t *testing.T) {
 	}
 	if ext != ".svg" {
 		t.Fatalf("ext = %q, want .svg", ext)
+	}
+}
+
+func TestReadMultipartLogoFileSVGExports(t *testing.T) {
+	const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>.mark{fill:#111}</style><path class="mark" d="M0 0h10v10H0z"/></svg>`
+	for _, header := range []string{
+		"<!-- Generator: vector editor -->\n",
+		"\xef\xbb\xbf\n<!-- Exported artwork -->\n",
+		`<?xml version="1.0" encoding="UTF-8"?><!--` + strings.Repeat("copyright ", 80) + "-->\n",
+		`<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">`,
+	} {
+		svg := []byte(header + logo)
+		req := multipartUploadRequestForField(t, "LogoLightFile", "dark.SVG", svg)
+		raw, contentType, ext, err := readMultipartLogoFile(req, "LogoLightFile")
+		if err != nil || contentType != "image/svg+xml" || ext != ".svg" || !bytes.Equal(raw, svg) {
+			t.Errorf("SVG starting with %.32q: got %q, %q, %v, want unchanged SVG", header, contentType, ext, err)
+		}
+	}
+}
+
+func TestReadMultipartLogoFileRejectsInvalidSVG(t *testing.T) {
+	for _, body := range []string{
+		`<?xml version="1.0"?><html><svg/></html>`,
+		`<!-- <svg/> --><html/>`,
+		`<svg-icon/>`, `<svg>`, `<svg/><svg/>`, `<svg/>trailing text`,
+		`<svg xmlns="http://www.w3.org/1999/xhtml"/>`,
+		`<!-- Exported --><svg><script>alert(1)</script></svg>`,
+		`<svg onload = "alert(1)"/>`,
+		`<svg><g onclick="alert(1)"/></svg>`,
+		`<svg><a href="java&#x73;cript:alert(1)"/></svg>`,
+		`<svg><foreignObject/></svg>`,
+		`<!DOCTYPE svg [<!ENTITY label "test">]><svg/>`,
+	} {
+		req := multipartUploadRequestForField(t, "LogoDarkFile", "light.svg", []byte(body))
+		if _, _, _, err := readMultipartLogoFile(req, "LogoDarkFile"); err != errInvalidSVG {
+			t.Errorf("invalid SVG %q: got %v, want errInvalidSVG", body, err)
+		}
+	}
+}
+
+func TestOrganizationLogoUploadError(t *testing.T) {
+	for _, tc := range []struct {
+		field string
+		err   error
+		logo  string
+		hint  string
+	}{
+		{"LogoLightFile", errInvalidSVG, "dark logo", "plain SVG"},
+		{"LogoDarkFile", errUploadTooLarge, "light logo", "10 MB"},
+		{"LogoLightFile", errEmptyImage, "dark logo", "empty"},
+		{"LogoDarkFile", http.ErrMissingFile, "light logo", "required"},
+	} {
+		message := organizationLogoUploadError(tc.field, tc.err)
+		if !strings.Contains(message, tc.logo) || !strings.Contains(message, tc.hint) {
+			t.Errorf("%s: %v: got %q", tc.field, tc.err, message)
+		}
 	}
 }
 

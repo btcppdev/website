@@ -42,6 +42,10 @@ func GetOrganizationShopProfile(app *config.AppContext, orgID string) (*types.Or
 	return out, nil
 }
 func ValidateOrganizationShopProfile(p *types.OrganizationShopProfile) error {
+	return validateOrganizationShopProfile(p, true)
+}
+
+func validateOrganizationShopProfile(p *types.OrganizationShopProfile, shipping bool) error {
 	if p == nil {
 		return fmt.Errorf("shop profile is required")
 	}
@@ -49,11 +53,13 @@ func ValidateOrganizationShopProfile(p *types.OrganizationShopProfile) error {
 	o.ContactName = strings.TrimSpace(o.ContactName)
 	o.CountryAlpha2 = strings.ToUpper(strings.TrimSpace(o.CountryAlpha2))
 	p.Billing.Country = strings.ToUpper(strings.TrimSpace(p.Billing.Country))
-	if !o.IsConfigured() || strings.TrimSpace(o.Email) == "" || strings.TrimSpace(o.Phone) == "" {
-		return fmt.Errorf("complete the shipping origin, including contact, email, phone and address")
-	}
-	if a, e := mail.ParseAddress(o.Email); e != nil || a.Address != o.Email {
-		return fmt.Errorf("enter a valid ship-from contact email")
+	if shipping || *o != (types.EasyshipSettings{}) {
+		if !o.IsConfigured() || strings.TrimSpace(o.Email) == "" || strings.TrimSpace(o.Phone) == "" {
+			return fmt.Errorf("complete the shipping origin, including contact, email, phone and address")
+		}
+		if a, e := mail.ParseAddress(o.Email); e != nil || a.Address != o.Email {
+			return fmt.Errorf("enter a valid ship-from contact email")
+		}
 	}
 	if strings.TrimSpace(p.BillingName) == "" || strings.TrimSpace(p.Billing.Line1) == "" || strings.TrimSpace(p.Billing.City) == "" || strings.TrimSpace(p.Billing.PostalCode) == "" || !shopCountryPattern.MatchString(p.Billing.Country) {
 		return fmt.Errorf("complete the organization’s legal name and billing address")
@@ -61,7 +67,7 @@ func ValidateOrganizationShopProfile(p *types.OrganizationShopProfile) error {
 	return nil
 }
 func SaveOrganizationShopProfile(app *config.AppContext, orgID, actor string, p types.OrganizationShopProfile) (int64, error) {
-	if e := ValidateOrganizationShopProfile(&p); e != nil {
+	if e := validateOrganizationShopProfile(&p, false); e != nil {
 		return 0, e
 	}
 	p.OrganizationID = orgID
@@ -77,6 +83,15 @@ func SaveOrganizationShopProfile(app *config.AppContext, orgID, actor string, p 
 	var revision int64
 	if e = tx.QueryRow(c, `SELECT revision FROM organization_shop_profiles WHERE organization_id=$1 FOR UPDATE`, orgID).Scan(&revision); e != nil {
 		return 0, e
+	}
+	if p.ShipFrom == (types.EasyshipSettings{}) {
+		var ships bool
+		if e = tx.QueryRow(c, `SELECT EXISTS(SELECT 1 FROM merch_products WHERE fulfillment_organization_id=$1 AND status='published' AND online_enabled AND requires_shipping)`, orgID).Scan(&ships); e != nil {
+			return 0, e
+		}
+		if ships {
+			return 0, fmt.Errorf("a ship-from address is required for published products with shipping enabled")
+		}
 	}
 	if revision != p.Revision {
 		return 0, ErrShopEditConflict
@@ -106,7 +121,8 @@ type OrganizationProductInput struct {
 	UpdatedAt time.Time
 	MerchProductInput
 	OnlineEnabled bool
-	EventIDs      []string
+	PickupOnly    bool
+	Events        map[string]types.MerchProductEvent
 }
 
 func SaveOrganizationProduct(app *config.AppContext, orgID string, in OrganizationProductInput) (string, error) {
@@ -139,27 +155,39 @@ func SaveOrganizationProduct(app *config.AppContext, orgID string, in Organizati
 	if in.HSCode != "" && !shopCustomsCodePattern.MatchString(in.HSCode) {
 		return "", fmt.Errorf("the supplier’s customs code should contain 6–14 digits; leave it blank if you don’t know it")
 	}
-	if len(in.EventIDs) > 100 {
+	hasPickup, hasPOS := false, false
+	for _, event := range in.Events {
+		if !event.POS && !event.Pickup || event.Limit < 0 || event.Limit > 2147483647 || event.LeadDays < 0 || event.LeadDays > 365 {
+			return "", fmt.Errorf("invalid event options")
+		}
+		hasPickup = hasPickup || event.Pickup
+		hasPOS = hasPOS || event.POS
+	}
+	shipping := in.OnlineEnabled && !in.PickupOnly
+	if len(in.Events) > 100 {
 		return "", fmt.Errorf("choose at most 100 events")
 	}
 	if in.Status == "published" {
 		if in.StripeTaxCode == "" {
 			return "", fmt.Errorf("choose what you are selling before publishing, or save a draft and ask bitcoin++ for help")
 		}
-		if in.OnlineEnabled && in.CountryOfOrigin == "" {
+		if shipping && in.CountryOfOrigin == "" {
 			return "", fmt.Errorf("confirm where the item was made before publishing it online; you can save a draft while checking with your supplier")
 		}
-		if in.OnlineEnabled && in.HSCode == "" && in.EasyshipCategory == "" {
+		if shipping && in.HSCode == "" && in.EasyshipCategory == "" {
 			return "", fmt.Errorf("a shop admin needs to finish the shipping classification for this item before it goes online; save a draft or add a customs code from your supplier")
 		}
 		profile, e := GetOrganizationShopProfile(app, orgID)
 		if e != nil {
 			return "", e
 		}
-		if e = ValidateOrganizationShopProfile(profile); e != nil {
+		if e = validateOrganizationShopProfile(profile, shipping); e != nil {
 			return "", e
 		}
-		if !in.OnlineEnabled && len(in.EventIDs) == 0 {
+		if in.OnlineEnabled && !shipping && !hasPickup {
+			return "", fmt.Errorf("select a pickup event or enable shipping to sell online")
+		}
+		if !in.OnlineEnabled && !hasPOS {
 			return "", fmt.Errorf("choose online sales or at least one event")
 		}
 	}
@@ -169,6 +197,11 @@ func SaveOrganizationProduct(app *config.AppContext, orgID string, in Organizati
 		return "", e
 	}
 	defer tx.Rollback(c)
+	if shipping && in.Status == "published" {
+		if _, e = organizationShipFromTx(c, tx, orgID); e != nil {
+			return "", e
+		}
+	}
 	if in.ID != "" {
 		var updated time.Time
 		if e = tx.QueryRow(c, `SELECT updated_at FROM merch_products WHERE id=$1 AND fulfillment_organization_id=$2 FOR UPDATE`, in.ID, orgID).Scan(&updated); e != nil {
@@ -187,9 +220,9 @@ func SaveOrganizationProduct(app *config.AppContext, orgID string, in Organizati
 	}
 	if in.ID == "" {
 		in.ID = uuid.NewString()
-		_, e = tx.Exec(c, `INSERT INTO merch_products(id,fulfillment_organization_id,tag,slug,name,subtitle,description,status,product_type,base_price_cents,currency,symbol,stripe_tax_code,easyship_category,hs_code,country_of_origin,requires_shipping,allow_event_pickup,online_enabled,published_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'USD','$',$11,$12,$13,$14,true,$15,$16,CASE WHEN $8='published' THEN now() END)`, in.ID, orgID, "org-"+in.ID, in.Slug, in.Name, in.Subtitle, in.Description, in.Status, in.ProductType, in.BasePriceCents, in.StripeTaxCode, in.EasyshipCategory, in.HSCode, in.CountryOfOrigin, len(in.EventIDs) > 0, in.OnlineEnabled)
+		_, e = tx.Exec(c, `INSERT INTO merch_products(id,fulfillment_organization_id,tag,slug,name,subtitle,description,status,product_type,base_price_cents,currency,symbol,stripe_tax_code,easyship_category,hs_code,country_of_origin,requires_shipping,allow_event_pickup,online_enabled,published_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'USD','$',$11,$12,$13,$14,$17,$15,$16,CASE WHEN $8='published' THEN now() END)`, in.ID, orgID, "org-"+in.ID, in.Slug, in.Name, in.Subtitle, in.Description, in.Status, in.ProductType, in.BasePriceCents, in.StripeTaxCode, in.EasyshipCategory, in.HSCode, in.CountryOfOrigin, hasPickup, in.OnlineEnabled, shipping)
 	} else {
-		_, e = tx.Exec(c, `UPDATE merch_products SET slug=$3,name=$4,subtitle=$5,description=$6,status=$7,product_type=$8,base_price_cents=$9,stripe_tax_code=$10,easyship_category=$11,hs_code=$12,country_of_origin=$13,allow_event_pickup=$14,online_enabled=$15,published_at=CASE WHEN $7='published' THEN coalesce(published_at,now()) ELSE published_at END WHERE id=$1 AND fulfillment_organization_id=$2`, in.ID, orgID, in.Slug, in.Name, in.Subtitle, in.Description, in.Status, in.ProductType, in.BasePriceCents, in.StripeTaxCode, in.EasyshipCategory, in.HSCode, in.CountryOfOrigin, len(in.EventIDs) > 0, in.OnlineEnabled)
+		_, e = tx.Exec(c, `UPDATE merch_products SET slug=$3,name=$4,subtitle=$5,description=$6,status=$7,product_type=$8,base_price_cents=$9,stripe_tax_code=$10,easyship_category=$11,hs_code=$12,country_of_origin=$13,allow_event_pickup=$14,online_enabled=$15,requires_shipping=$16,published_at=CASE WHEN $7='published' THEN coalesce(published_at,now()) ELSE published_at END WHERE id=$1 AND fulfillment_organization_id=$2`, in.ID, orgID, in.Slug, in.Name, in.Subtitle, in.Description, in.Status, in.ProductType, in.BasePriceCents, in.StripeTaxCode, in.EasyshipCategory, in.HSCode, in.CountryOfOrigin, hasPickup, in.OnlineEnabled, shipping)
 	}
 	if e != nil {
 		return "", e
@@ -197,37 +230,80 @@ func SaveOrganizationProduct(app *config.AppContext, orgID string, in Organizati
 	if _, e = tx.Exec(c, `DELETE FROM merch_product_events WHERE product_id=$1`, in.ID); e != nil {
 		return "", e
 	}
-	seen := map[string]bool{}
-	for _, confID := range in.EventIDs {
-		if seen[confID] {
-			continue
-		}
-		seen[confID] = true
+	for confID, event := range in.Events {
 		var exists bool
 		if e = tx.QueryRow(c, `SELECT EXISTS(SELECT 1 FROM conferences WHERE id=$1 AND publication_status='published' AND end_date>now())`, confID).Scan(&exists); e != nil || !exists {
 			return "", fmt.Errorf("select upcoming published events")
 		}
-		if _, e = tx.Exec(c, `INSERT INTO merch_product_events(product_id,conference_id) VALUES($1,$2)`, in.ID, confID); e != nil {
+		if _, e = tx.Exec(c, `INSERT INTO merch_product_events(product_id,conference_id,pickup_enabled,pos_enabled,pickup_limit,pickup_lead_days) VALUES($1,$2,$3,$4,$5,$6)`, in.ID, confID, event.Pickup, event.POS, event.Limit, event.LeadDays); e != nil {
 			return "", e
 		}
 	}
 	return in.ID, tx.Commit(c)
 }
-func OrganizationProductEvents(app *config.AppContext, productID string) ([]string, error) {
-	rows, e := app.DB.Query(app.DatabaseContext(), `SELECT conference_id::text FROM merch_product_events WHERE product_id=$1 ORDER BY conference_id`, productID)
+
+// Load the same event settings for the product editor, cart and ticket add-ons.
+func loadMerchProductEvents(app *config.AppContext, products []*types.MerchProduct) error {
+	byID := make(map[string]*types.MerchProduct)
+	ids := []string{}
+	for _, p := range products {
+		if p.FulfillmentOrganizationID != "" {
+			byID[p.ID] = p
+			ids = append(ids, p.ID)
+			p.Events = make(map[string]types.MerchProductEvent)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, e := app.DB.Query(app.DatabaseContext(), `SELECT product_id::text,conference_id::text,pickup_enabled,pos_enabled,pickup_limit,pickup_lead_days,cutoff,reserved
+ FROM merch_event_pickup_availability WHERE product_id=ANY($1::uuid[])`, ids)
 	if e != nil {
-		return nil, e
+		return e
 	}
 	defer rows.Close()
-	ids := []string{}
 	for rows.Next() {
-		var id string
-		if e = rows.Scan(&id); e != nil {
-			return nil, e
+		var id, confID string
+		var opt types.MerchProductEvent
+		if e = rows.Scan(&id, &confID, &opt.Pickup, &opt.POS, &opt.Limit, &opt.LeadDays, &opt.Cutoff, &opt.Reserved); e != nil {
+			return e
 		}
-		ids = append(ids, id)
+		byID[id].Events[confID] = opt
 	}
-	return ids, rows.Err()
+	return rows.Err()
+}
+
+var ErrPickupUnavailable = errors.New("Event pickup is unavailable for this selection. Check the event and quantity in your cart.")
+
+// Serialize reservations across variants of one product at the same event.
+// Read capacity in a separate statement so concurrent committed orders count.
+func checkOrganizationPickup(app *config.AppContext, tx pgx.Tx, item ShopOrderItemInput) error {
+	c := app.DatabaseContext()
+	var locked bool
+	err := tx.QueryRow(c, `SELECT pickup_enabled FROM merch_product_events WHERE product_id=$1 AND conference_id=$2 FOR UPDATE`, item.ProductID, nullableUUID(item.PickupConferenceID)).Scan(&locked)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && !locked {
+		return ErrPickupUnavailable
+	}
+	if err != nil {
+		return err
+	}
+	var available bool
+	err = tx.QueryRow(c, `SELECT EXISTS (
+ SELECT 1 FROM merch_event_pickup_availability a JOIN conferences c ON c.id=a.conference_id
+ WHERE a.product_id=$1 AND a.conference_id=$2 AND a.pickup_enabled
+ AND (a.pickup_limit=0 OR a.reserved+$3::bigint<=a.pickup_limit)
+ AND (a.cutoff IS NULL OR a.cutoff>statement_timestamp())
+ AND c.publication_status='published' AND c.start_date IS NOT NULL AND c.end_date>statement_timestamp()
+ AND trim(c.pickup_address_line1)<>'' AND trim(c.pickup_address_city)<>'' AND length(trim(c.pickup_address_country))=2
+ AND EXISTS (SELECT 1 FROM conference_tickets t WHERE t.conference_id=c.id AND t.sales_end_at>statement_timestamp())
+ )`, item.ProductID, item.PickupConferenceID, item.Quantity).Scan(&available)
+	if err != nil {
+		return err
+	}
+	if !available {
+		return ErrPickupUnavailable
+	}
+	return nil
 }
 
 // Lock the variant before adjusting its ledger, matching the checkout reservation lock.
@@ -433,14 +509,15 @@ func ListOrganizationShopOrders(app *config.AppContext, orgID string) ([]*Organi
 		return nil, e
 	}
 	for _, o := range out {
-		items, e := app.DB.Query(c, `SELECT id::text,quantity,fulfilled_quantity,refunded_quantity,product_name_snapshot,variant_label_snapshot,sku_snapshot,fulfillment_method,line_total_cents,status,ship_from_snapshot FROM shop_order_items WHERE order_id=$1 AND fulfillment_organization_id=$2 ORDER BY created_at`, o.ID, orgID)
+		items, e := app.DB.Query(c, `SELECT id::text,quantity,fulfilled_quantity,refunded_quantity,product_name_snapshot,variant_label_snapshot,sku_snapshot,fulfillment_method,line_total_cents,status,ship_from_snapshot,
+ coalesce((SELECT concat_ws(' · ',description,date_desc) FROM conferences WHERE id=pickup_conference_id),'') FROM shop_order_items WHERE order_id=$1 AND fulfillment_organization_id=$2 ORDER BY created_at`, o.ID, orgID)
 		if e != nil {
 			return nil, e
 		}
 		for items.Next() {
 			item := &types.ShopOrderItem{}
 			var raw []byte
-			if e = items.Scan(&item.ID, &item.Quantity, &item.FulfilledQuantity, &item.RefundedQuantity, &item.ProductNameSnapshot, &item.VariantLabelSnapshot, &item.SKUSnapshot, &item.FulfillmentMethod, &item.LineTotalCents, &item.Status, &raw); e != nil {
+			if e = items.Scan(&item.ID, &item.Quantity, &item.FulfilledQuantity, &item.RefundedQuantity, &item.ProductNameSnapshot, &item.VariantLabelSnapshot, &item.SKUSnapshot, &item.FulfillmentMethod, &item.LineTotalCents, &item.Status, &raw, &item.PickupEvent); e != nil {
 				items.Close()
 				return nil, e
 			}

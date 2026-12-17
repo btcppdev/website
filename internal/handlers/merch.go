@@ -62,16 +62,17 @@ type shopCartItem struct {
 	OriginRevision         int64
 	ShipFrom               *types.EasyshipSettings
 	OriginLabel            string
-	EligibleEvents         []string
-	BadgeCanvas            *types.BadgeCanvas
-	Product                *types.MerchProduct
-	Variant                *types.MerchVariant
-	Qty                    uint
-	UnitPriceCents         uint
-	LineTotalCents         uint
+
+	BadgeCanvas    *types.BadgeCanvas
+	Product        *types.MerchProduct
+	Variant        *types.MerchVariant
+	Qty            uint
+	UnitPriceCents uint
+	LineTotalCents uint
 }
 
 type shopPage struct {
+	shopDeliveryOptions
 	ShippingGroups            []getters.ShopFulfillmentGroup
 	DiscountCents             uint
 	DiscountCode              string
@@ -104,7 +105,6 @@ type shopPage struct {
 	ShippingCents             uint
 	TaxCents                  uint
 	TotalCents                uint
-	PickupConf                *types.Conf
 	Confs                     []*types.Conf
 	Order                     *types.ShopOrder
 	Orders                    []*types.ShopOrder
@@ -347,6 +347,7 @@ func ShopItem(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {
 	products, _ := getters.ListMerchProducts(ctx, false)
 	page := baseShopPage(ctx, r, product.Name)
 	page.Product = product
+	page.shopDeliveryOptions = shopDeliveryForCart(ctx, []*shopCartItem{{Product: product, Qty: 1}})
 	page.Related = shopRecommendations(product, products)
 	if !prepareCanvasProduct(w, r, ctx, page) {
 		return
@@ -362,6 +363,7 @@ func ShopCart(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {
 		page.Error = err.Error()
 	}
 	page.Cart = cart
+	page.shopDeliveryOptions = shopDeliveryForCart(ctx, cart)
 	fillCartTotals(page)
 	renderShopTemplate(w, r, ctx, "shop/cart.tmpl", page)
 }
@@ -386,6 +388,13 @@ func ShopCartAdd(w http.ResponseWriter, r *http.Request, ctx *config.AppContext)
 		http.Redirect(w, r, "/shop/cart?err="+url.QueryEscape("This item is not available online."), 303)
 		return
 	}
+	if qty > 20 {
+		qty = 20
+	}
+	if product.PickupOnly() && len(shopDeliveryForCart(ctx, []*shopCartItem{{Product: product, Qty: qty}}).PickupConfs) == 0 {
+		http.Redirect(w, r, "/shop/cart?err="+url.QueryEscape(getters.ErrPickupUnavailable.Error()), http.StatusSeeOther)
+		return
+	}
 	grantID := strings.TrimSpace(r.PostFormValue("badge_ref"))
 	if product.ProductType == types.MerchProductTypeBadgeCanvas && !secureTokenEqual(ctx.Session.GetString(r.Context(), authMethodsCSRFKey), r.PostFormValue("csrf")) {
 		http.Error(w, "Reload the canvas page and try again.", http.StatusForbidden)
@@ -394,9 +403,6 @@ func ShopCartAdd(w http.ResponseWriter, r *http.Request, ctx *config.AppContext)
 	if _, err := loadCanvasSelection(ctx, r, product, grantID); err != nil {
 		http.Redirect(w, r, "/shop/cart?err="+url.QueryEscape(err.Error()), http.StatusSeeOther)
 		return
-	}
-	if qty > 20 {
-		qty = 20
 	}
 	if !merchVariantAvailable(variant, qty) {
 		http.Redirect(w, r, "/shop/cart?err="+url.QueryEscape("That item is sold out."), http.StatusSeeOther)
@@ -471,7 +477,15 @@ func ShopCheckout(w http.ResponseWriter, r *http.Request, ctx *config.AppContext
 	}
 	shopRate.refresh()
 	page.Cart = cart
+	page.shopDeliveryOptions = shopDeliveryForCart(ctx, cart)
+	if page.Unavailable() {
+		http.Redirect(w, r, "/shop/cart", http.StatusSeeOther)
+		return
+	}
 	page.Checkout = defaultShopCheckoutDetails(page.Email)
+	if page.PickupOnly {
+		page.Checkout.Fulfillment = "pickup"
+	}
 	fillCartTotals(page)
 	renderShopTemplate(w, r, ctx, "shop/checkout.tmpl", page)
 }
@@ -495,16 +509,11 @@ func ShopShippingRates(w http.ResponseWriter, r *http.Request, ctx *config.AppCo
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 		return
 	}
-	fulfillment := strings.TrimSpace(r.FormValue("fulfillment"))
-	if fulfillment == "pickup" {
-		fulfillment = types.ShopFulfillmentEventPickup
-	}
-	if fulfillment == types.ShopFulfillmentEventPickup {
-		if err := validateShopPickupSelection(nextShopPickupConf(ctx), r.FormValue("pickup_conf_id")); err != nil {
-			w.WriteHeader(http.StatusUnprocessableEntity)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-			return
-		}
+	fulfillment := normalizedShopFulfillment(r.FormValue("fulfillment"))
+	if _, err := shopDeliveryForCart(ctx, cart).resolve(fulfillment, r.FormValue("pickup_conf_id")); err != nil {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		return
 	}
 	rates, dest, err := shopAvailableShippingRates(ctx, r, cart, fulfillment, shopFallbackShippingCents(cart))
 	if err != nil {
@@ -546,13 +555,16 @@ func ShopTaxQuote(w http.ResponseWriter, r *http.Request, ctx *config.AppContext
 		return
 	}
 	fulfillment := normalizedShopFulfillment(r.FormValue("fulfillment"))
-	pickupConf := nextShopPickupConf(ctx)
-	if fulfillment == types.ShopFulfillmentEventPickup {
-		if err := validateShopPickupSelection(pickupConf, r.FormValue("pickup_conf_id")); err != nil {
-			w.WriteHeader(http.StatusUnprocessableEntity)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-			return
-		}
+	if err := validateShopCartInventory(cart); err != nil {
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		return
+	}
+	pickupConf, err := shopDeliveryForCart(ctx, cart).resolve(fulfillment, r.FormValue("pickup_conf_id"))
+	if err != nil {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		return
 	}
 	shippingCents := uint(0)
 	if fulfillment == types.ShopFulfillmentShip {
@@ -621,7 +633,16 @@ func ShopCheckoutCreate(w http.ResponseWriter, r *http.Request, ctx *config.AppC
 	}
 	page := baseShopPage(ctx, r, "checkout")
 	page.Cart = cart
+	page.shopDeliveryOptions = shopDeliveryForCart(ctx, cart)
+	if page.Unavailable() {
+		http.Redirect(w, r, "/shop/cart", http.StatusSeeOther)
+		return
+	}
 	page.Checkout = shopCheckoutDetailsFromRequest(r, page.Email)
+	fulfillment := normalizedShopFulfillment(page.Checkout.Fulfillment)
+	if page.PickupOnly || fulfillment == types.ShopFulfillmentEventPickup {
+		page.Checkout.Fulfillment = "pickup"
+	}
 	fillCartTotals(page)
 
 	name := page.Checkout.Name
@@ -642,14 +663,11 @@ func ShopCheckoutCreate(w http.ResponseWriter, r *http.Request, ctx *config.AppC
 		renderShopTemplate(w, r, ctx, "shop/checkout.tmpl", page)
 		return
 	}
-	fulfillment := normalizedShopFulfillment(page.Checkout.Fulfillment)
-	if fulfillment == types.ShopFulfillmentEventPickup {
-		if err := validateShopPickupSelection(page.PickupConf, page.Checkout.PickupConferenceID); err != nil {
-			page.Error = err.Error()
-			page.Checkout.Fulfillment = types.ShopFulfillmentShip
-			renderShopTemplate(w, r, ctx, "shop/checkout.tmpl", page)
-			return
-		}
+	pickupConf, err := page.resolve(fulfillment, page.Checkout.PickupConferenceID)
+	if err != nil {
+		page.Error = err.Error()
+		renderShopTemplate(w, r, ctx, "shop/checkout.tmpl", page)
+		return
 	}
 	var shippingAddress *types.ShopAddress
 	if fulfillment == types.ShopFulfillmentShip {
@@ -670,8 +688,8 @@ func ShopCheckoutCreate(w http.ResponseWriter, r *http.Request, ctx *config.AppC
 		}
 	}
 	pickupConfID := ""
-	if fulfillment == types.ShopFulfillmentEventPickup && page.PickupConf != nil {
-		pickupConfID = page.PickupConf.Ref
+	if pickupConf != nil {
+		pickupConfID = pickupConf.Ref
 		page.ShippingCents = 0
 		page.TotalCents = page.SubtotalCents + page.TaxCents
 	}
@@ -686,7 +704,7 @@ func ShopCheckoutCreate(w http.ResponseWriter, r *http.Request, ctx *config.AppC
 		page.TotalCents = page.SubtotalCents + page.ShippingCents + page.TaxCents
 	}
 	paymentMethod := firstNonEmpty(strings.TrimSpace(page.Checkout.PaymentMethod), "btc")
-	taxAddress, err := shopTaxAddress(ctx, r, fulfillment, page.PickupConf)
+	taxAddress, err := shopTaxAddress(ctx, r, fulfillment, pickupConf)
 	if err != nil {
 		page.Error = err.Error()
 		renderShopTemplate(w, r, ctx, "shop/checkout.tmpl", page)
@@ -756,6 +774,9 @@ func ShopCheckoutCreate(w http.ResponseWriter, r *http.Request, ctx *config.AppC
 	if err != nil {
 		ctx.Err.Printf("/shop/checkout create: %s", err)
 		page.Error = "Unable to create order."
+		if errors.Is(err, getters.ErrPickupUnavailable) {
+			page.Error = err.Error()
+		}
 		renderShopTemplate(w, r, ctx, "shop/checkout.tmpl", page)
 		return
 	}
@@ -991,13 +1012,20 @@ func sendShopReceiptEmail(ctx *config.AppContext, order *types.ShopOrder) error 
 	if order.CheckoutKind == types.ShopCheckoutKindMerch {
 		title = "Your bitcoin++ merch receipt"
 	}
+	plain := fmt.Sprintf("Receipt %s total %s", order.PublicID, merchMoney(order.TotalCents, nil))
+	for _, item := range order.Items {
+		if item.PickupEvent != "" {
+			plain += "\nPick up at " + item.PickupEvent + ". Show your order number at the merch desk."
+			break
+		}
+	}
 	return emails.ComposeAndSendMail(ctx, &emails.Mail{
 		JobKey:   "shop-receipt:" + order.PublicID,
 		Email:    order.BuyerEmail,
 		Title:    title,
 		SendAt:   time.Now(),
 		HTMLBody: html.Bytes(),
-		TextBody: []byte(fmt.Sprintf("Receipt %s total %s", order.PublicID, merchMoney(order.TotalCents, nil))),
+		TextBody: []byte(plain),
 	})
 }
 
@@ -1663,7 +1691,7 @@ func AdminMerchOrderAction(w http.ResponseWriter, r *http.Request, ctx *config.A
 	case "easyship-label":
 		actionErr = adminCreateEasyshipLabel(r.Context(), ctx, order, id.Email)
 	case "pickup":
-		actionErr = getters.MarkShopOrderItemPickedUp(ctx, r.FormValue("item_id"), id.Email, "admin order detail pickup")
+		actionErr = getters.MarkShopOrderItemPickedUp(ctx, r.FormValue("item_id"), order.ID, "", id.Email, "admin order detail pickup")
 	case "receipt":
 		actionErr = sendShopReceiptEmail(ctx, order)
 	case "refund":
@@ -1969,7 +1997,6 @@ func baseShopPage(ctx *config.AppContext, r *http.Request, title string) *shopPa
 		Year:          int(helpers.CurrentYear()),
 		Flash:         strings.TrimSpace(r.URL.Query().Get("flash")),
 		Error:         strings.TrimSpace(r.URL.Query().Get("err")),
-		PickupConf:    nextShopPickupConf(ctx),
 		Email:         strings.TrimSpace(ctx.Session.GetString(r.Context(), auth.SessionEmailKey)),
 		IsDevelopment: !ctx.Env.Prod,
 	}
@@ -2045,8 +2072,7 @@ func loadShopCart(ctx *config.AppContext, r *http.Request) ([]*shopCartItem, err
 		var origin *types.EasyshipSettings
 		var revision int64
 		label := "bitcoin++"
-		var events []string
-		if org := product.FulfillmentOrganizationID; org != "" {
+		if org := product.FulfillmentOrganizationID; org != "" && !product.PickupOnly() {
 			profile := profiles[org]
 			if profile == nil {
 				profile, err = getters.GetOrganizationShopProfile(ctx, org)
@@ -2063,15 +2089,11 @@ func loadShopCart(ctx *config.AppContext, r *http.Request) ([]*shopCartItem, err
 			origin = &profile.ShipFrom
 			revision = profile.Revision
 			label = labels[org]
-			events, err = getters.OrganizationProductEvents(ctx, product.ID)
-			if err != nil {
-				return out, err
-			}
 		}
 		unit := merchVariantPrice(product, variant)
 		out = append(out, &shopCartItem{
 			Product:                product,
-			OriginalUnitPriceCents: unit, OriginRevision: revision, ShipFrom: origin, OriginLabel: label, EligibleEvents: events,
+			OriginalUnitPriceCents: unit, OriginRevision: revision, ShipFrom: origin, OriginLabel: label,
 			BadgeCanvas:    canvas,
 			Variant:        variant,
 			Qty:            line.Qty,
@@ -2268,25 +2290,15 @@ func fillCartTotals(page *shopPage) {
 	for _, item := range page.Cart {
 		if item != nil {
 			page.DiscountCents += item.DiscountAmountCents
-			if page.PickupConf != nil && !shopItemPickupEligible(item, page.PickupConf.Ref) {
-				page.PickupConf = nil
-			}
 		}
 	}
-	for _, item := range page.Cart {
-		if item != nil && item.Product != nil && item.Product.ProductType == types.MerchProductTypeBadgeCanvas && !item.Product.AllowEventPickup {
-			page.PickupConf = nil
-			break
-		}
-	}
-
 	subtotalCents := shopCartSubtotal(page.Cart)
 	page.SubtotalCents = subtotalCents
 	if subtotalCents == 0 {
 		page.TotalCents = 0
 		return
 	}
-	if subtotalCents >= 7500 {
+	if page.PickupOnly || (page.Checkout != nil && page.Checkout.Fulfillment == "pickup") || subtotalCents >= 7500 {
 		page.ShippingCents = 0
 	} else {
 		page.ShippingCents = shopFlatRateShippingCents
@@ -2710,28 +2722,62 @@ func merchVariantInputFromForm(r *http.Request, productID string) getters.MerchV
 	}
 }
 
-func nextShopPickupConf(ctx *config.AppContext) *types.Conf {
-	return nextShopPickupConfAt(ctx, time.Now())
+// Online checkout has one fulfillment method for the whole order.
+type shopDeliveryOptions struct {
+	PickupOnly  bool
+	PickupConfs []*types.Conf
 }
 
-func nextShopPickupConfAt(ctx *config.AppContext, now time.Time) *types.Conf {
-	confs, err := getters.ListConfs(ctx)
-	if err != nil {
-		return nil
+func (o shopDeliveryOptions) Unavailable() bool { return o.PickupOnly && len(o.PickupConfs) == 0 }
+
+func (o shopDeliveryOptions) resolve(method, id string) (*types.Conf, error) {
+	if method == types.ShopFulfillmentShip {
+		if o.PickupOnly {
+			return nil, fmt.Errorf("This order requires event pickup. Choose a pickup event.")
+		}
+		return nil, nil
 	}
-	var upcoming []*types.Conf
-	for _, conf := range confs {
-		if shopEventPickupOpenAt(conf, now) {
-			upcoming = append(upcoming, conf)
+	for _, conf := range o.PickupConfs {
+		if conf.Ref == id {
+			return conf, nil
 		}
 	}
-	sort.Slice(upcoming, func(i, j int) bool {
-		return upcoming[i].StartDate.Before(upcoming[j].StartDate)
-	})
-	if len(upcoming) == 0 {
-		return nil
+	return nil, getters.ErrPickupUnavailable
+}
+
+func shopDeliveryForCart(ctx *config.AppContext, cart []*shopCartItem) shopDeliveryOptions {
+	confs, err := getters.ListConfs(ctx)
+	if err != nil {
+		ctx.Err.Printf("shop pickup events: %v", err)
 	}
-	return upcoming[0]
+	return shopDeliveryOptionsAt(cart, confs, time.Now())
+}
+
+func shopDeliveryOptionsAt(cart []*shopCartItem, confs []*types.Conf, now time.Time) shopDeliveryOptions {
+	var options shopDeliveryOptions
+	quantities := map[string]uint{}
+	for _, item := range cart {
+		options.PickupOnly = options.PickupOnly || item.Product.PickupOnly()
+		quantities[item.Product.ID] += item.Qty
+	}
+	for _, conf := range confs {
+		if !shopEventPickupOpenAt(conf, now) || !shopEventPickupTaxAddressConfigured(conf) || !conf.EndDate.After(now) {
+			continue
+		}
+		eligible := true
+		for _, item := range cart {
+			p := item.Product
+			if !p.AllowEventPickup || p.FulfillmentOrganizationID != "" && !p.Events[conf.Ref].CanPickUp(int(quantities[p.ID]), now) {
+				eligible = false
+				break
+			}
+		}
+		if eligible {
+			options.PickupConfs = append(options.PickupConfs, conf)
+		}
+	}
+	sort.Slice(options.PickupConfs, func(i, j int) bool { return options.PickupConfs[i].StartDate.Before(options.PickupConfs[j].StartDate) })
+	return options
 }
 
 func shopEventPickupOpenAt(conf *types.Conf, now time.Time) bool {
@@ -2746,16 +2792,6 @@ func shopEventPickupOpenAt(conf *types.Conf, now time.Time) bool {
 		}
 	}
 	return false
-}
-
-func validateShopPickupSelection(conf *types.Conf, selectedConfID string) error {
-	if conf == nil {
-		return fmt.Errorf("Event pickup closes when ticket sales close. Please choose shipping.")
-	}
-	if strings.TrimSpace(selectedConfID) == "" || strings.TrimSpace(selectedConfID) != conf.Ref {
-		return fmt.Errorf("That event pickup option is no longer available. Please review the current delivery options.")
-	}
-	return nil
 }
 
 func shopCategories(products []*types.MerchProduct) []shopCategory {
@@ -2782,6 +2818,9 @@ func ticketCheckoutAddOnProducts(ctx *config.AppContext, conf *types.Conf) []*ty
 	}
 	out := make([]*types.MerchProduct, 0, 3)
 	for _, product := range products {
+		if product.FulfillmentOrganizationID != "" && !product.Events[conf.Ref].CanPickUp(1, time.Now()) {
+			continue
+		}
 		if product.ProductType != types.MerchProductTypeBadgeCanvas && product.AllowEventPickup && len(product.Variants) > 0 && !merchProductSoldOut(product) {
 			out = append(out, product)
 		}
@@ -2808,6 +2847,9 @@ func selectedTicketAddOns(ctx *config.AppContext, conf *types.Conf, tix *types.C
 		}
 		if qty > 4 {
 			qty = 4
+		}
+		if product.FulfillmentOrganizationID != "" && !product.Events[conf.Ref].CanPickUp(int(qty), time.Now()) {
+			return nil, 0, nil, getters.ErrPickupUnavailable
 		}
 		if !merchVariantAvailable(variant, qty) {
 			continue

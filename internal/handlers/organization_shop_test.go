@@ -143,7 +143,7 @@ func TestOrganizationShopAccess(t *testing.T) {
 	if _, e = app.DB.Exec(c, `INSERT INTO people_roles(person_id,scope,position) VALUES($1,'global','admin')`, person); e != nil {
 		t.Fatal(e)
 	}
-	if w := request("/dashboard/orgs/"+other+"/shop", nil); w.Code != 200 || !strings.Contains(w.Body.String(), "Organization workspace · admin") {
+	if w := request("/dashboard/orgs/"+other+"/shop", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `class="dashboard-workspace-hero__meta">admin</p>`) {
 		t.Fatal("global admin without membership cannot view shop workspace", w.Code, w.Body.String())
 	}
 }

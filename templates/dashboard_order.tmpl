@@ -44,7 +44,7 @@
             <div class="dashboard-order-item__main">
               <strong>{{ .ProductNameSnapshot }}</strong>
               <p>{{ .VariantLabelSnapshot }}{{ if .SKUSnapshot }} · {{ .SKUSnapshot }}{{ end }}</p>
-              <small>{{ .FulfillmentMethod }} · {{ .Status }}</small>
+              <small>{{ shopFulfillmentLabel .FulfillmentMethod }}{{ with .PickupEvent }} · {{ . }}{{ end }} · {{ .Status }}</small>
             </div>
             <div class="dashboard-order-item__qty">
               <span>qty</span>

@@ -30,7 +30,7 @@
         <article class="shop-admin-product shop-order-card">
           <div class="shop-admin-product__head">
             <div>
-              <span>{{ .Status }} / {{ shopFulfillmentLabel .FulfillmentMethod }}</span>
+              <span>{{ .Status }} / {{ shopFulfillmentLabel .FulfillmentMethod }}{{ with .PickupEvent }} · {{ . }}{{ end }}</span>
               <h2>{{ .ProductNameSnapshot }}</h2>
             </div>
             <strong>{{ merchMoney .LineTotalCents nil }}</strong>
@@ -51,7 +51,7 @@
             </div>
           </div>
           {{ end }}
-          {{ if and (eq .FulfillmentMethod "event_pickup") (ne .Status "fulfilled") }}
+          {{ if and (eq .FulfillmentMethod "event_pickup") (or (eq $.Order.Status "paid") (eq $.Order.Status "partially_refunded")) (or (eq .Status "ready") (eq .Status "partially_refunded")) }}
           <form method="POST" action="/admin/merch/orders/{{ $.Order.PublicID }}/pickup" class="shop-inline-form">
             <input type="hidden" name="item_id" value="{{ .ID }}">
             <button class="shop-button is-primary" type="submit">Mark picked up</button>

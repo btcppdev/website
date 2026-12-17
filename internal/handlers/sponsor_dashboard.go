@@ -1109,7 +1109,7 @@ func SponsorDashboardProfileUpdate(w http.ResponseWriter, r *http.Request, ctx *
 		return
 	}
 
-	limitRequestBody(w, r, maxMultipartBodyBytes)
+	limitRequestBody(w, r, maxOrganizationLogoBodyBytes)
 	if err := r.ParseMultipartForm(maxUploadFileBytes); err != nil {
 		http.Error(w, "Bad form", http.StatusBadRequest)
 		return
@@ -1146,7 +1146,7 @@ func SponsorDashboardProfileUpdate(w http.ResponseWriter, r *http.Request, ctx *
 			continue
 		}
 		if fileErr != nil {
-			http.Redirect(w, r, "/dashboard/sponsor/"+url.PathEscape(organizationID)+"?error="+url.QueryEscape("The logo upload could not be read."), http.StatusSeeOther)
+			http.Redirect(w, r, "/dashboard/sponsor/"+url.PathEscape(organizationID)+"?error="+url.QueryEscape(organizationLogoUploadError(field, fileErr)), http.StatusSeeOther)
 			return
 		}
 		logoURL, uploadErr := uploadSponsorDashboardLogo(ctx, raw, contentType, ext)

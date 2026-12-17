@@ -18,7 +18,7 @@
       <p>Order <span>{{ .Order.PublicID }}</span> has been created for {{ .Order.BuyerEmail }}.</p>
       <div class="shop-success__box">
         {{ range .Order.Items }}
-        <div><span>{{ .Quantity }} × {{ .ProductNameSnapshot }} {{ .VariantLabelSnapshot }}</span><b>{{ merchMoney .LineTotalCents nil }}</b></div>
+        <div><span>{{ .Quantity }} × {{ .ProductNameSnapshot }} {{ .VariantLabelSnapshot }}{{ with .PickupEvent }}<br>Pick up at {{ . }} · Show your receipt at the merch desk.{{ end }}</span><b>{{ merchMoney .LineTotalCents nil }}</b></div>
         {{ end }}
         <div class="is-total"><span>Total</span><b>{{ merchMoney .Order.TotalCents nil }}</b></div>
       </div>

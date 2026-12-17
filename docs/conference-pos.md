@@ -3,6 +3,11 @@
 Admin setup: `/{conf}/admin/merch-pos`, linked from the conference admin dashboard.
 Mobile register: `/{conf}/merch/sell`.
 
+For organization merchandise, enable **Sell at the event register** on the
+product first. [Prepaid pickup orders](organization-shops.md#buy-online-for-event-pickup)
+use online stock and appear under **Registrations → Merch pickups**. Only transfer
+extra units for walk-up buyers to the register.
+
 ## Set up an event
 
 1. Create products and active size/color variants in the existing merch catalog.

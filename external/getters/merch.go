@@ -164,7 +164,8 @@ func UpdateMerchProduct(ctx *config.AppContext, id string, in MerchProductInput)
 			status = $7, product_type = $8, base_price_cents = $9, currency = $10,
 			symbol = $11, post_symbol = $12, stripe_tax_code = $13,
 			easyship_category = $14, hs_code = $15, country_of_origin = $16,
-			requires_shipping = $17, allow_event_pickup = $18,
+			requires_shipping = CASE WHEN fulfillment_organization_id IS NULL THEN $17 ELSE requires_shipping END,
+			allow_event_pickup = CASE WHEN fulfillment_organization_id IS NULL THEN $18 ELSE allow_event_pickup END,
 			published_at = CASE
 				WHEN $7 = 'published' THEN coalesce(published_at, now())
 				ELSE published_at
@@ -202,7 +203,7 @@ func ListConferenceMerchUpsells(ctx *config.AppContext, confID string) ([]*types
 		JOIN conference_merch_upsells cmu ON cmu.product_id = merch_products.id
 		WHERE cmu.conference_id = $1::uuid
 			AND merch_products.status = 'published'
- AND (merch_products.fulfillment_organization_id IS NULL OR EXISTS(SELECT 1 FROM merch_product_events mpe WHERE mpe.product_id=merch_products.id AND mpe.conference_id=$1))
+ AND (merch_products.fulfillment_organization_id IS NULL OR EXISTS(SELECT 1 FROM merch_product_events mpe WHERE mpe.product_id=merch_products.id AND mpe.conference_id=$1 AND mpe.pickup_enabled))
 		ORDER BY cmu.display_order, cmu.created_at, merch_products.name
 	`, []any{confID})
 }
@@ -691,11 +692,14 @@ func CreateShopOrder(ctx *config.AppContext, in ShopOrderInput, items []ShopOrde
 		}
 		if item.ProductID != "" {
 			var productType, productStatus string
-			var allowPickup bool
+			var allowPickup, online, shipping bool
 			var price int
 			var currency string
-			if err := tx.QueryRow(ctx.DatabaseContext(), `SELECT product_type,status,allow_event_pickup,base_price_cents,currency,coalesce(fulfillment_organization_id::text,'') FROM merch_products WHERE id=$1 FOR SHARE`, item.ProductID).Scan(&productType, &productStatus, &allowPickup, &price, &currency, &fulfillmentOrg); err != nil {
+			if err := tx.QueryRow(ctx.DatabaseContext(), `SELECT product_type,status,allow_event_pickup,online_enabled,requires_shipping,base_price_cents,currency,coalesce(fulfillment_organization_id::text,'') FROM merch_products WHERE id=$1 FOR SHARE`, item.ProductID).Scan(&productType, &productStatus, &allowPickup, &online, &shipping, &price, &currency, &fulfillmentOrg); err != nil {
 				return nil, err
+			}
+			if item.FulfillmentMethod == types.ShopFulfillmentShip && !shipping && allowPickup {
+				return nil, fmt.Errorf("this product is only available for event pickup")
 			}
 			if fulfillmentOrg != "" {
 				if productStatus != "published" {
@@ -703,11 +707,7 @@ func CreateShopOrder(ctx *config.AppContext, in ShopOrderInput, items []ShopOrde
 				}
 				switch item.FulfillmentMethod {
 				case types.ShopFulfillmentShip:
-					var online bool
-					if err = tx.QueryRow(ctx.DatabaseContext(), `SELECT online_enabled FROM merch_products WHERE id=$1`, item.ProductID).Scan(&online); err != nil {
-						return nil, err
-					}
-					if !online {
+					if !online || !shipping {
 						return nil, fmt.Errorf("this product is only available at selected events")
 					}
 					var revision int64
@@ -721,13 +721,16 @@ func CreateShopOrder(ctx *config.AppContext, in ShopOrderInput, items []ShopOrde
 					if err != nil {
 						return nil, err
 					}
-				case types.ShopFulfillmentEventPickup, types.ShopFulfillmentPOSTakeaway:
-					eventID := item.PickupConferenceID
-					if eventID == "" {
-						eventID = item.SaleConferenceID
+				case types.ShopFulfillmentEventPickup:
+					if !allowPickup || (!online && in.CheckoutKind == types.ShopCheckoutKindMerch) {
+						return nil, ErrPickupUnavailable
 					}
+					if err = checkOrganizationPickup(ctx, tx, item); err != nil {
+						return nil, err
+					}
+				case types.ShopFulfillmentPOSTakeaway:
 					var eligible bool
-					if err = tx.QueryRow(ctx.DatabaseContext(), `SELECT EXISTS(SELECT 1 FROM merch_product_events WHERE product_id=$1 AND conference_id=$2)`, item.ProductID, nullableUUID(eventID)).Scan(&eligible); err != nil {
+					if err = tx.QueryRow(ctx.DatabaseContext(), `SELECT EXISTS(SELECT 1 FROM merch_product_events WHERE product_id=$1 AND conference_id=$2 AND pos_enabled)`, item.ProductID, nullableUUID(item.SaleConferenceID)).Scan(&eligible); err != nil {
 						return nil, err
 					}
 					if !eligible {
@@ -1374,32 +1377,37 @@ func listShopOrderShipments(ctx *config.AppContext, orderID string) ([]*types.Sh
 	return out, rows.Err()
 }
 
-func ListShopPickupsForConference(ctx *config.AppContext, confID string) ([]*types.ShopOrderItem, error) {
+type ConferenceMerchPickup struct {
+	ID, PublicID, BuyerName, ProductNameSnapshot, VariantLabelSnapshot, SKUSnapshot string
+	Quantity                                                                        int
+}
+
+func ListShopPickupsForConference(ctx *config.AppContext, confID string) ([]ConferenceMerchPickup, error) {
 	if ctx == nil || ctx.DB == nil {
 		return nil, fmt.Errorf("database is not configured")
 	}
 	rows, err := ctx.DB.Query(ctx.DatabaseContext(), `
-		SELECT soi.id::text, soi.order_id::text, coalesce(soi.product_id::text, ''), coalesce(soi.variant_id::text, ''),
-			soi.quantity, soi.fulfilled_quantity, soi.refunded_quantity, soi.unit_price_cents,
-			soi.discount_amount_cents, soi.tax_amount_cents, soi.line_total_cents, soi.product_tag_snapshot,
-			soi.product_name_snapshot, soi.variant_label_snapshot, soi.sku_snapshot,
-			'' AS image_object_key, soi.badge_canvas,
-			soi.fulfillment_method, coalesce(soi.sale_conference_id::text, ''),
-			coalesce(sale_conf.tag, ''),
-			coalesce(soi.pickup_conference_id::text, ''), soi.status, soi.created_at, soi.updated_at
-		FROM shop_order_items soi
-		JOIN shop_orders so ON so.id = soi.order_id
-		LEFT JOIN conferences sale_conf ON sale_conf.id = soi.sale_conference_id
-		WHERE soi.pickup_conference_id = $1::uuid
-			AND so.status IN ('pending', 'paid')
-			AND soi.status IN ('pending', 'ready')
-		ORDER BY so.buyer_name, so.buyer_email, soi.created_at
+		SELECT i.id::text, o.public_id, o.buyer_name, i.product_name_snapshot, i.variant_label_snapshot, i.sku_snapshot,
+			i.quantity - i.fulfilled_quantity - i.refunded_quantity
+		FROM shop_order_items i JOIN shop_orders o ON o.id = i.order_id
+		WHERE i.pickup_conference_id = $1 AND i.fulfillment_method = 'event_pickup'
+			AND o.status IN ('paid','partially_refunded') AND i.status IN ('ready','partially_refunded')
+			AND i.quantity > i.fulfilled_quantity + i.refunded_quantity
+		ORDER BY o.buyer_name, o.public_id, i.created_at
 	`, confID)
 	if err != nil {
-		return nil, fmt.Errorf("list shop pickups: %w", err)
+		return nil, err
 	}
 	defer rows.Close()
-	return scanShopOrderItems(rows, "shop pickups")
+	var pickups []ConferenceMerchPickup
+	for rows.Next() {
+		var p ConferenceMerchPickup
+		if err := rows.Scan(&p.ID, &p.PublicID, &p.BuyerName, &p.ProductNameSnapshot, &p.VariantLabelSnapshot, &p.SKUSnapshot, &p.Quantity); err != nil {
+			return nil, err
+		}
+		pickups = append(pickups, p)
+	}
+	return pickups, rows.Err()
 }
 
 func ListShopPickupsForTicket(ctx *config.AppContext, ticketRef string) ([]*types.ShopOrderItem, error) {
@@ -1418,7 +1426,7 @@ func ListShopPickupsForTicket(ctx *config.AppContext, ticketRef string) ([]*type
 			'' AS image_object_key, soi.badge_canvas,
 			soi.fulfillment_method, coalesce(soi.sale_conference_id::text, ''),
 			coalesce(sale_conf.tag, ''),
-			coalesce(soi.pickup_conference_id::text, ''), soi.status, soi.created_at, soi.updated_at
+			coalesce(soi.pickup_conference_id::text, ''), coalesce((SELECT concat_ws(' · ',description,date_desc) FROM conferences WHERE id=soi.pickup_conference_id),''), soi.status, soi.created_at, soi.updated_at
 		FROM registrations r
 		JOIN shop_orders so ON lower(so.buyer_email::text) = lower(r.email::text)
 		JOIN shop_order_items soi ON soi.order_id = so.id
@@ -1437,7 +1445,7 @@ func ListShopPickupsForTicket(ctx *config.AppContext, ticketRef string) ([]*type
 	return scanShopOrderItems(rows, "shop pickups for ticket")
 }
 
-func MarkShopOrderItemPickedUp(ctx *config.AppContext, orderItemID, actorEmail, notes string) error {
+func MarkShopOrderItemPickedUp(ctx *config.AppContext, orderItemID, orderID, confID, actorEmail, notes string) error {
 	if ctx == nil || ctx.DB == nil {
 		return fmt.Errorf("database is not configured")
 	}
@@ -1453,11 +1461,13 @@ func MarkShopOrderItemPickedUp(ctx *config.AppContext, orderItemID, actorEmail, 
 
 	commandTag, err := tx.Exec(ctx.DatabaseContext(), `
 		UPDATE shop_order_items
-		SET fulfilled_quantity = quantity,
-			status = 'fulfilled'
-		WHERE id = $1::uuid
-			AND status <> 'fulfilled'
-	`, orderItemID)
+		SET fulfilled_quantity = quantity-refunded_quantity, status = 'fulfilled'
+		WHERE id = $1::uuid AND fulfillment_method='event_pickup'
+		  AND ($2::uuid IS NOT NULL OR $3::uuid IS NOT NULL)
+		  AND ($2 IS NULL OR order_id=$2) AND ($3 IS NULL OR pickup_conference_id=$3)
+		  AND status IN ('ready','partially_refunded') AND quantity>fulfilled_quantity+refunded_quantity
+		  AND EXISTS (SELECT 1 FROM shop_orders o WHERE o.id=shop_order_items.order_id AND o.status IN ('paid','partially_refunded'))
+	`, orderItemID, nullableUUID(orderID), nullableUUID(confID))
 	if err != nil {
 		return fmt.Errorf("mark shop item fulfilled: %w", err)
 	}
@@ -2324,6 +2334,9 @@ func queryMerchProducts(ctx *config.AppContext, whereSQL string, args []any) ([]
 	if len(products) == 0 {
 		return products, nil
 	}
+	if err := loadMerchProductEvents(ctx, products); err != nil {
+		return nil, fmt.Errorf("load merchandise events: %w", err)
+	}
 	if err := loadMerchOrganizations(ctx, products); err != nil {
 		return nil, err
 	}
@@ -2491,7 +2504,7 @@ func listShopOrderItems(ctx *config.AppContext, orderID string) ([]*types.ShopOr
 			coalesce(img.object_key, '') AS image_object_key, soi.badge_canvas,
 			soi.fulfillment_method, coalesce(soi.sale_conference_id::text, ''),
 			coalesce(sale_conf.tag, ''),
-			coalesce(soi.pickup_conference_id::text, ''), soi.status, soi.created_at, soi.updated_at
+			coalesce(soi.pickup_conference_id::text, ''), coalesce((SELECT concat_ws(' · ',description,date_desc) FROM conferences WHERE id=soi.pickup_conference_id),''), soi.status, soi.created_at, soi.updated_at
 		FROM shop_order_items soi
 		LEFT JOIN conferences sale_conf ON sale_conf.id = soi.sale_conference_id
 		LEFT JOIN LATERAL (
@@ -2527,7 +2540,7 @@ func scanShopOrderItems(rows shopOrderItemRows, label string) ([]*types.ShopOrde
 			&item.UnitPriceCents, &item.DiscountAmountCents, &item.TaxAmountCents, &item.LineTotalCents,
 			&item.ProductTagSnapshot, &item.ProductNameSnapshot,
 			&item.VariantLabelSnapshot, &item.SKUSnapshot, &item.ImageObjectKey, &item.BadgeCanvas, &item.FulfillmentMethod,
-			&item.SaleConferenceID, &item.SaleConferenceTag, &item.PickupConferenceID, &item.Status,
+			&item.SaleConferenceID, &item.SaleConferenceTag, &item.PickupConferenceID, &item.PickupEvent, &item.Status,
 			&item.CreatedAt, &item.UpdatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan %s: %w", label, err)

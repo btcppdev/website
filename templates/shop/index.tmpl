@@ -88,6 +88,7 @@
 {{ end }}
 
 {{ define "shop_product_organization" }}
+{{ if .PickupOnly }}<strong class="shop-canvas-note">Event pickup only</strong>{{ end }}
 {{ if .OrganizationName }}
 <span class="shop-product-organization">
   {{ if .OrganizationLogoURL }}<img src="{{ .OrganizationLogoURL | safeURL }}" alt="" loading="lazy" width="40" height="40">{{ end }}

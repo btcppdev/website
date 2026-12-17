@@ -1170,3 +1170,22 @@
   .shop-page--index .shop-public-shell { width: calc(100% - 28px); margin: 16px auto 32px; }
   .shop-spotlight--intro h1 { font-size: 58px; }
 }
+
+.shop-pickup-events {
+  border-left: 3px solid #bf6100;
+  padding: 12px 16px;
+  background: #fff5e8;
+  margin-bottom: 18px;
+  line-height: 1.45;
+}
+.shop-pickup-events p { margin: 4px 0; font-size: 15px; }
+.shop-checkout-form [data-pickup-fields] { grid-template-columns: minmax(0, 1fr); }
+.shop-checkout-form [data-pickup-fields] select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  font: inherit;
+  color: #171717;
+  border: 1px solid #a39e96;
+  background: white;
+}

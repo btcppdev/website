@@ -20,7 +20,8 @@
 <label>Currency<input name="currency" value="{{ if .Currency }}{{ .Currency }}{{ else }}USD{{ end }}" maxlength="3" required></label>
 <label>Visibility<select name="status"><option value="draft" {{ if eq .Status "draft" }}selected{{ end }}>Draft</option><option value="published" {{ if eq .Status "published" }}selected{{ end }}>Published</option><option value="archived" {{ if eq .Status "archived" }}selected{{ end }}>Archived</option></select></label>
 </div>
-<div class="shop-checks"><label><input type="checkbox" name="requires_shipping" {{ if .RequiresShipping }}checked{{ end }}> Ship to customers</label><label><input type="checkbox" name="allow_event_pickup" {{ if .AllowEventPickup }}checked{{ end }}> Offer event pickup</label></div>
+{{ if .FulfillmentOrganizationID }}<p>Manage shipping and pickup events in the <a href="/dashboard/orgs/{{ .FulfillmentOrganizationID }}/shop?tab=product&amp;product={{ .ID }}">organization shop</a>.</p>{{ else }}
+<div class="shop-checks"><label><input type="checkbox" name="requires_shipping" {{ if .RequiresShipping }}checked{{ end }}> Ship to customers</label><label><input type="checkbox" name="allow_event_pickup" {{ if .AllowEventPickup }}checked{{ end }}> Offer event pickup</label></div>{{ end }}
 <small>Save as a draft while you prepare images, variants and fulfillment.</small>
 </div>
 <details id="advanced" class="merch-editor-details"><summary>Shipping &amp; advanced settings</summary>

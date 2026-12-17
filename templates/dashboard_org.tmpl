@@ -4,6 +4,7 @@
   <title>{{ .Organization.Name }} organization - bitcoin++</title>
   {{ block "header" . }}{{ end }}
   {{ if .CanManage }}<script src="/static/js/person-picker.js" defer></script>{{ end }}
+  {{ if and .CanManage .SpacesReady }}<script src="/static/js/organization-logo-preview.js" defer></script>{{ end }}
 </head>
 <body class="btcpp-dashboard-page organization-dashboard-page">
   {{ block "mainnav" . }}{{ end }}

@@ -85,10 +85,11 @@ func TestShopEventPickupClosesWithTicketSales(t *testing.T) {
 
 func TestValidateShopPickupSelectionRejectsStaleConference(t *testing.T) {
 	conf := &types.Conf{Ref: "current-conference"}
-	if err := validateShopPickupSelection(conf, "old-conference"); err == nil {
+	options := shopDeliveryOptions{PickupConfs: []*types.Conf{conf}}
+	if _, err := options.resolve(types.ShopFulfillmentEventPickup, "old-conference"); err == nil {
 		t.Fatal("expected stale pickup conference to be rejected")
 	}
-	if err := validateShopPickupSelection(conf, conf.Ref); err != nil {
+	if _, err := options.resolve(types.ShopFulfillmentEventPickup, conf.Ref); err != nil {
 		t.Fatalf("current pickup conference rejected: %v", err)
 	}
 }

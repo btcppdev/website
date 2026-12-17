@@ -53,7 +53,18 @@ const (
 	StripeTaxCodeShipping     = "txcd_92010001"
 )
 
+type MerchProductEvent struct {
+	Pickup, POS               bool
+	Limit, LeadDays, Reserved int
+	Cutoff                    *time.Time
+}
+
+func (e MerchProductEvent) CanPickUp(qty int, now time.Time) bool {
+	return e.Pickup && (e.Cutoff == nil || now.Before(*e.Cutoff)) && (e.Limit == 0 || e.Reserved+qty <= e.Limit)
+}
+
 type MerchProduct struct {
+	Events                    map[string]MerchProductEvent `json:"-"`
 	FulfillmentOrganizationID string
 	OrganizationName          string
 	OrganizationLogoURL       string
@@ -224,6 +235,7 @@ type ShopOrderItem struct {
 	SaleConferenceID     string
 	SaleConferenceTag    string
 	PickupConferenceID   string
+	PickupEvent          string
 	Status               string
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
@@ -439,4 +451,8 @@ func (o ShopOrder) NeedsFulfillment() bool {
 
 func (p *MerchProduct) CanSellOnline() bool {
 	return p != nil && (p.FulfillmentOrganizationID == "" || p.OnlineEnabled)
+}
+
+func (p *MerchProduct) PickupOnly() bool {
+	return p.CanSellOnline() && !p.RequiresShipping && (p.AllowEventPickup || p.FulfillmentOrganizationID != "")
 }

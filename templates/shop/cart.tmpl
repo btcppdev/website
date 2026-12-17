@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="/static/css/site-chrome.css?v=20261121-ticker-colors">
     <link rel="stylesheet" href="/static/css/btcpp-redesign.css?v=20261121-no-eyebrows">
-    <link rel="stylesheet" href="/static/css/shop.css?v=20261121-no-eyebrows">
+    <link rel="stylesheet" href="/static/css/shop.css?v=20261217-pickup">
     <link rel="stylesheet" href="/static/css/site-navigation.css?v=20261121-stable-header">
   <link rel="stylesheet" href="/static/css/site-controls.css?v=20261121-header-orange">
 </head>
@@ -18,12 +18,19 @@
           <h1>Your cart.</h1>
         </header>
         {{ if .Cart }}
+        {{ if .Unavailable }}
+        <p class="shop-checkout-error" role="alert">No pickup event can fulfill this whole cart. Reduce the quantity or set an item to zero and update your cart to order it separately.</p>
+        {{ else if .PickupOnly }}
+        <div class="shop-pickup-events"><strong>Choose one pickup event at checkout</strong>
+          {{ range .PickupConfs }}<p>{{ .Desc }} · {{ .DateDesc }}</p>{{ end }}
+        </div>
+        {{ end }}
         <form method="POST" action="/shop/cart" class="shop-cart-list">
           {{ range .Cart }}
           <div class="shop-cart-row">
             <a class="shop-cart-row__img" href="/shop/{{ .Product.Slug }}">{{ if  .Image }}<img src="{{  .Image | safeURL }}" alt="{{ .Product.Name }}">{{ end }}</a>
             <div class="shop-cart-row__body">
-              <strong>{{ .Product.Name }}</strong>
+              <strong>{{ .Product.Name }}</strong>{{ if .Product.PickupOnly }}<span>Event pickup only</span>{{ else if not .Product.AllowEventPickup }}<span>Shipping only</span>{{ end }}
               <span>{{ .Label }} · {{ template "shop_amount" (dict "Cents" .UnitPriceCents "Product" .Product) }} ea</span>
               <input type="number" name="qty_{{ .Key }}" min="0" max="20" value="{{ .Qty }}">
             </div>
@@ -52,13 +59,13 @@
   <div><span>Subtotal</span><b>{{ merchMoney .SubtotalCents nil }}</b></div>
   {{if .DiscountCents}}<div><span>{{if .DiscountCode}}Discount included · {{.DiscountCode}}{{else}}Season pass · 10% off{{end}}</span><b>−{{merchMoney .DiscountCents nil}}</b></div>{{end}}
   <div><span>Tax (calculated at checkout)</span><b>{{ merchMoney .TaxCents nil }}</b></div>
-  <div><span>Shipping</span><b>{{ if eq .ShippingCents 0 }}free{{ else }}{{ merchMoney .ShippingCents nil }}{{ end }}</b></div>
+  <div><span>{{ if .PickupOnly }}Event pickup{{ else }}Shipping{{ end }}</span><b>{{ if eq .ShippingCents 0 }}free{{ else }}{{ merchMoney .ShippingCents nil }}{{ end }}</b></div>
   <div class="is-total"><span>Total</span><b>{{ template "shop_amount" (dict "Cents" .TotalCents "Product" nil) }}</b></div>
-  <small>Prices refresh at checkout. Shipping and tax are additional.</small>
+  <small>Prices refresh at checkout. {{ if .PickupOnly }}Tax is additional.{{ else }}Shipping and tax are additional.{{ end }}</small>
   {{ if .Cart }}
   <div class="shop-summary__actions">
     <a class="shop-button" href="/shop/all">← Keep shopping</a>
-    <a class="shop-button is-primary" href="/shop/checkout">Checkout →</a>
+    {{ if not .Unavailable }}<a class="shop-button is-primary" href="/shop/checkout">Checkout →</a>{{ end }}
   </div>
   {{ end }}
 </aside>

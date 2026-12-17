@@ -1359,7 +1359,7 @@ type RegistrationsAdminPage struct {
 	AttendeeTotals *attendeeSummary
 	Conf           *types.Conf
 	Registrations  []*RegistrationAdminRow
-	MerchPickups   []*types.ShopOrderItem
+	MerchPickups   []getters.ConferenceMerchPickup
 	FlashMessage   string
 	// IsConfAdmin gates the email composer. Staff get the
 	// attendee roster (read-only) but no bulk-email power.

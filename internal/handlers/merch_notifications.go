@@ -36,7 +36,11 @@ func merchSaleMail(ctx *config.AppContext, order *types.ShopOrder, recipient str
 	fmt.Fprintf(&plain, "New paid merch order %s\n\n", order.PublicID)
 	for _, item := range order.Items {
 		if item.VariantID != "" {
-			fmt.Fprintf(&plain, "%d × %s · %s · %s\n", item.Quantity, item.ProductNameSnapshot, item.VariantLabelSnapshot, shopFulfillmentLabel(item.FulfillmentMethod))
+			method := shopFulfillmentLabel(item.FulfillmentMethod)
+			if item.PickupEvent != "" {
+				method += " · " + item.PickupEvent
+			}
+			fmt.Fprintf(&plain, "%d × %s · %s · %s\n", item.Quantity, item.ProductNameSnapshot, item.VariantLabelSnapshot, method)
 		}
 	}
 	fmt.Fprintf(&plain, "\nOrder total: %s %s\nManage order: %s\n", merchMoney(order.TotalCents, nil), order.Currency, data.URL)

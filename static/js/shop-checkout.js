@@ -15,6 +15,8 @@
   var reviewBackButton = form.querySelector("[data-shop-review-back]");
   var summaryButton = checkout.querySelector("[data-shop-summary-action]");
   var shippingFields = form.querySelector("[data-shipping-address-fields]");
+  var pickupFields = form.querySelector("[data-pickup-fields]");
+  var pickupEvent = form.elements.pickup_conf_id;
   var shippingRequired = form.querySelectorAll("[data-shipping-required]");
   var shippingRateStatus = form.querySelector("[data-shipping-rates-status]");
   var shippingRateOptions = form.querySelector("[data-shipping-rate-options]");
@@ -68,6 +70,11 @@
 
   function updateShippingFields() {
     var shipping = fulfillmentIsShipping();
+    if (pickupFields) {
+      pickupFields.hidden = shipping;
+      pickupEvent.disabled = shipping;
+      pickupEvent.required = !shipping;
+    }
     if (shippingFields) shippingFields.hidden = !shipping;
     Array.prototype.forEach.call(shippingRequired, function (input) {
       input.required = shipping;
@@ -102,7 +109,7 @@
   function taxQuoteKey() {
     var rate = selectedShippingRate();
     return [
-      fulfillmentIsShipping() ? shippingAddressKey() : "pickup",
+      fulfillmentIsShipping() ? shippingAddressKey() : "pickup:" + field("pickup_conf_id"),
       rate ? rate.value : "",
       field("shipping_rate_amount_cents")
     ].join("|");
@@ -231,6 +238,7 @@
   function loadTaxQuote() {
     if (taxLoading) return Promise.resolve(false);
     if (quotedTaxKey === taxQuoteKey()) return Promise.resolve(true);
+    var requestedKey = taxQuoteKey();
     taxLoading = true;
     if (fulfillmentIsShipping()) setShippingStatus("Calculating tax…", true);
     else setTaxStatus("Calculating tax…", true);
@@ -252,7 +260,8 @@
         return body;
       });
     }).then(function (body) {
-      quotedTaxKey = taxQuoteKey();
+      if (requestedKey !== taxQuoteKey()) return false;
+      quotedTaxKey = requestedKey;
       updateSummary(
         fulfillmentIsShipping() ? Number(field("shipping_rate_amount_cents") || 0) : 0,
         Number(body.tax_cents || 0)
@@ -297,7 +306,9 @@
     var rate = selectedShippingRate();
 
     setText("[data-confirm-contact]", field("name") + "\n" + field("email"));
-    setText("[data-confirm-fulfillment]", fulfillmentLabel ? fulfillmentLabel.getAttribute("data-fulfillment-label") : "Ship it to me");
+    var delivery = fulfillmentLabel ? fulfillmentLabel.getAttribute("data-fulfillment-label") : "Ship it to me";
+    if (!fulfillmentIsShipping() && pickupEvent) delivery = "Pick up at " + pickupEvent.selectedOptions[0].textContent;
+    setText("[data-confirm-fulfillment]", delivery);
     if (addressRow) addressRow.hidden = !fulfillmentIsShipping();
     if (rateRow) rateRow.hidden = !fulfillmentIsShipping();
     if (fulfillmentIsShipping()) setText("[data-confirm-address]", confirmationAddress());
@@ -381,6 +392,7 @@
     showStep("confirm");
   }
 
+  if (pickupEvent) pickupEvent.addEventListener("change", invalidateTaxQuote);
   form.querySelectorAll('[name="fulfillment"]').forEach(function (input) {
     input.addEventListener("change", function () {
       updateShippingFields();

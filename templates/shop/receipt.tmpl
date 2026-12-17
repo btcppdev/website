@@ -46,7 +46,7 @@
             </div>
             <div>
               <strong>{{ .ProductNameSnapshot }}</strong>
-              <span>{{ .VariantLabelSnapshot }} · qty {{ .Quantity }} · {{ .FulfillmentMethod }}{{ if .SKUSnapshot }} · {{ .SKUSnapshot }}{{ end }}</span>
+              <span>{{ .VariantLabelSnapshot }} · qty {{ .Quantity }} · {{ shopFulfillmentLabel .FulfillmentMethod }}{{ with .PickupEvent }} · {{ . }}{{ end }}{{ if .SKUSnapshot }} · {{ .SKUSnapshot }}{{ end }}</span>
             </div>
             <strong>{{ merchMoney .LineTotalCents nil }}</strong>
           </div>
@@ -59,7 +59,7 @@
           <span>Tax</span><span>{{ merchMoney .ShopOrder.SalesTaxAmountCents nil }}</span>
           <strong>Total</strong><strong>{{ merchMoney .ShopOrder.TotalCents nil }}</strong>
         </div>
-        <p class="receipt__foot">Save this receipt for your records. Pickup items can be collected at event check-in when applicable.</p>
+        <p class="receipt__foot">Save this receipt for your records.{{ if shopOrderHasFulfillment .ShopOrder "event_pickup" }} For event pickup, show your order number at the merch desk.{{ end }}</p>
       </section>
     </main>
   </body>

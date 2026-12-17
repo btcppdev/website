@@ -18,15 +18,16 @@ Organization product forms use plain-language merchandise choices instead of raw
 Stripe/Easyship codes. Everyday adult clothing and hats use the verified Stripe
 categories and Easyship's `fashion` category; other physical merchandise uses
 Stripe's general tangible-goods category and needs an existing shipping category
-or a supplier-provided HS code before online publication. Storefront categories
+or a supplier-provided HS code before shipping is enabled. Storefront categories
 do not change this classification. Existing admin classifications are preserved
 on ordinary edits; changing the kind clears an unchanged old HS code for review.
 The admin catalog flags incomplete setup without creating tasks or sending mail.
 
 Manufacturing country uses a country-name selector with an unknown option. Drafts
 can be saved without tax classification, manufacturing country or customs data.
-Online publication requires a known manufacturing country and shipping setup;
-event-only merchandise doesn't require shipping customs fields. No manufacturing
+Only products shipped to customers require a known manufacturing country,
+customs classification and a ship-from address. All published products require
+billing details and a tax classification. No manufacturing
 country or HS code is inferred from the organization's address or product title.
 Supplier-provided customs codes are optional in a collapsed section of the form.
 
@@ -47,6 +48,42 @@ does not initiate a transfer, establish a payout schedule, validate a tax
 registration, or certify completion of any required tax forms. Review destinations,
 supplier invoices and applicable documents before paying. Cryptocurrency conversion
 and settlement timing must be agreed separately.
+
+## Buy online for event pickup
+
+Apply `199_merch_event_pickup.sql` before deploying the pickup controls. Existing
+event selections retain both pickup and register availability.
+
+**BitBox Swiss** closes online pickup orders **14 days before each event starts**.
+Enter `14` in **Close orders this many days before the event** for each
+participating product and event. An earlier ticket sales deadline still applies.
+This cutoff leaves walk-up sales at the event register unchanged.
+
+1. In **Shop profile**, save the billing details. Suppliers offering only pickup
+   and walk-up sales can leave the entire ship-from section blank.
+2. In **Products & stock**, edit the product. Under **Where to sell it**, enable
+   **List in the online shop** and leave **Ship online orders to customers** off.
+   Select **Buy online for pickup** at each participating event. Enabling
+   shipping as well lets customers choose between shipping and pickup.
+3. Enter the quantity the supplier can provide for each active variant. Optionally
+   set a pickup limit per event across all variants and a cutoff in days before
+   the event starts. The limit caps sales at that event without setting stock
+   aside. Pickup also depends on the shared online stock for each variant.
+4. For additional walk-up sales, select **Sell at the event register** and
+   [allocate separate register stock](conference-pos.md). Keep prepaid units
+   out of that transfer.
+
+The event must be published, have a configured pickup address and have a ticket
+sales deadline in the future. Pickup closes at the earliest of the optional
+cutoff, the final ticket deadline and the event end. Buyers choose one event
+that can supply the whole cart. They can place separate orders for incompatible
+items. Checkout uses the event address for tax and charges zero shipping.
+
+A pending order holds capacity. Cancellation frees the hold and refunds reduce
+the count by the number of refunded units. At the merch desk, find the paid
+order number under **Registrations → Merch pickups** and mark the items
+collected. Collection keeps the units counted against the limit. Uncollected
+orders stay outstanding for manual follow-up.
 
 ## Price split
 
@@ -84,5 +121,6 @@ the disposable database; keep real bank/tax data out of test fixtures.
 
 Validation includes `TestOrganizationShopSplit`, `TestOrganizationShopPayoutValidation`,
 `TestOrganizationShopPayoutStorage`, `TestOrganizationShopMixedOrderLifecycle`,
-`TestOrganizationShopAccess`, and the shared template suite. Database tests require
+`TestOrganizationShopAccess`, `TestShopPickupOptions`, `TestOrganizationShopPickupForm`,
+`TestShopPickupCheckout`, and the shared template suite. Database tests require
 `BTCPP_POSTGRES_SMOKE=1` / `BTCPP_EVENT_WIZARD_TEST=1` and a disposable migrated database.

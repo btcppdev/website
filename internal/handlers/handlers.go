@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"html/template"
@@ -63,7 +64,11 @@ const (
 	maxWebhookBodyBytes      = 1 << 20  // 1 MiB
 )
 
-var errUploadTooLarge = errors.New("uploaded file is too large")
+var (
+	errUploadTooLarge = errors.New("uploaded file is too large")
+	errEmptyImage     = errors.New("empty upload")
+	errInvalidSVG     = errors.New("invalid SVG logo")
+)
 
 var whoIsCache = struct {
 	sync.Mutex
@@ -4159,11 +4164,14 @@ func readMultipartImageFile(r *http.Request, field string, allowSVG bool) (raw [
 		return nil, "", "", errUploadTooLarge
 	}
 	if len(raw) == 0 {
-		return nil, "", "", errors.New("empty upload")
+		return nil, "", "", errEmptyImage
 	}
 	filename := handler.Filename
 	contentType = detectedImageContentType(raw, filename, allowSVG)
 	if contentType == "" {
+		if allowSVG && strings.EqualFold(filepath.Ext(filename), ".svg") {
+			return nil, "", "", errInvalidSVG
+		}
 		return nil, "", "", errors.New("unsupported image type")
 	}
 	ext = strings.ToLower(filepath.Ext(filename))
@@ -4202,7 +4210,7 @@ func isAVIF(raw []byte) bool {
 
 func allowedUploadImageType(contentType string) bool {
 	switch strings.ToLower(strings.TrimSpace(contentType)) {
-	case "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/svg+xml":
+	case "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif":
 		return true
 	default:
 		return false
@@ -4287,16 +4295,55 @@ func websiteURL(raw string) string {
 }
 
 func isSVG(raw []byte) bool {
-	s := bytes.TrimSpace(raw)
-	s = bytes.TrimPrefix(s, []byte{0xef, 0xbb, 0xbf})
-	lower := bytes.ToLower(s)
-	if bytes.Contains(lower, []byte("<script")) ||
-		bytes.Contains(lower, []byte("javascript:")) ||
-		bytes.Contains(lower, []byte(" onload=")) {
-		return false
+	// Editors can put comments, a doctype or a long license before the root.
+	// Parse the bounded upload without rewriting the original artwork.
+	raw = bytes.TrimPrefix(bytes.TrimSpace(raw), []byte("\xef\xbb\xbf"))
+	decoder := xml.NewDecoder(bytes.NewReader(raw))
+	depth := 0
+	seenRoot := false
+	for {
+		token, err := decoder.Token()
+		if err == io.EOF {
+			return seenRoot && depth == 0
+		}
+		if err != nil {
+			return false
+		}
+		switch v := token.(type) {
+		case xml.StartElement:
+			if depth == 0 {
+				if seenRoot || v.Name.Local != "svg" || (v.Name.Space != "" && v.Name.Space != "http://www.w3.org/2000/svg") {
+					return false
+				}
+				seenRoot = true
+			}
+			depth++
+			switch strings.ToLower(v.Name.Local) {
+			case "script", "foreignobject":
+				return false
+			}
+			for _, attr := range v.Attr {
+				if strings.HasPrefix(strings.ToLower(attr.Name.Local), "on") || strings.Contains(strings.ToLower(attr.Value), "javascript:") {
+					return false
+				}
+			}
+		case xml.EndElement:
+			depth--
+		case xml.CharData:
+			if (depth == 0 && len(bytes.TrimSpace(v)) != 0) || bytes.Contains(bytes.ToLower(v), []byte("javascript:")) {
+				return false
+			}
+		case xml.Directive:
+			// Accept SVG doctypes, but no internal entity declarations.
+			if seenRoot || !bytes.HasPrefix(v, []byte("DOCTYPE svg")) || bytes.ContainsRune(v, '[') {
+				return false
+			}
+		case xml.ProcInst:
+			if v.Target != "xml" && v.Target != "xpacket" {
+				return false
+			}
+		}
 	}
-	return bytes.HasPrefix(lower, []byte("<svg")) ||
-		bytes.HasPrefix(lower, []byte("<?xml")) && bytes.Contains(lower[:min(len(lower), 512)], []byte("<svg"))
 }
 
 func extForImageContentType(contentType string) string {
@@ -11018,7 +11065,7 @@ func RegistrationsAdminMerchPickup(w http.ResponseWriter, r *http.Request, ctx *
 		return
 	}
 	itemID := strings.TrimSpace(mux.Vars(r)["itemID"])
-	if err := getters.MarkShopOrderItemPickedUp(ctx, itemID, id.Email, "registration desk pickup"); err != nil {
+	if err := getters.MarkShopOrderItemPickedUp(ctx, itemID, "", conf.Ref, id.Email, "registration desk pickup"); err != nil {
 		ctx.Err.Printf("/%s/admin/registrations/merch/%s/pickup: %s", conf.Tag, itemID, err)
 		http.Redirect(w, r, fmt.Sprintf("/%s/admin/registrations?flash=%s", conf.Tag, url.QueryEscape("Could not mark merch pickup.")), http.StatusSeeOther)
 		return

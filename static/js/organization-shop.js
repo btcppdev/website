@@ -46,6 +46,22 @@
     method.addEventListener("change", update);
     update();
   }
+  for (const listing of document.querySelectorAll('[name="online_enabled"]')) {
+    const form = listing.form;
+    const shipping = form.elements.requires_shipping;
+    const update = () => {
+      shipping.disabled = !listing.checked;
+      for (const pickup of form.querySelectorAll('[name="pickup_event_ids"]')) {
+        const settings = pickup.closest(".org-shop-event").querySelector("[data-pickup-settings]");
+        const active = listing.checked && pickup.checked;
+        pickup.disabled = !listing.checked;
+        settings.hidden = !active;
+        for (const input of settings.querySelectorAll("input")) input.disabled = !active;
+      }
+    };
+    form.addEventListener("change", update);
+    update();
+  }
   for (const form of document.querySelectorAll("[data-shop-form]")) {
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
