@@ -396,6 +396,17 @@ func AddTickets(ctx *config.AppContext, entry *types.Entry, src string) error {
 	if entry == nil {
 		return fmt.Errorf("AddTickets: entry is nil")
 	}
+	return withTicketRate(entry.Currency, func(rate float64) error {
+		return addTicketsAtRate(ctx, entry, src, rate)
+	})
+}
+
+func addTicketsAtRate(ctx *config.AppContext, entry *types.Entry, src string, rate float64) error {
+	entry.AlreadyFulfilled = false
+	paid := src == "stripe" || src == "opennode"
+	if paid && (strings.TrimSpace(entry.ID) == "" || len(entry.Items) == 0) {
+		return fmt.Errorf("missing ticket payment or items")
+	}
 	email := strings.TrimSpace(entry.Email)
 	if email == "" {
 		return fmt.Errorf("AddTickets: entry email is required")
@@ -414,12 +425,13 @@ func AddTickets(ctx *config.AppContext, entry *types.Entry, src string) error {
 	if err = tx.QueryRow(c, `SELECT id::text FROM conferences WHERE id=$1 FOR UPDATE`, entry.ConfRef).Scan(&locked); err != nil {
 		return err
 	}
+	var quoted bool
 	if entry.ReservationID != "" {
 		var ticketID, providerID, provider, status string
 		var qty int
 		var linesJSON []byte
 		var reservedEmail string
-		if err = tx.QueryRow(c, `SELECT ticket_id::text,quantity,provider,provider_id,status,ticket_lines,email FROM ticket_reservations WHERE id=$1 AND conference_id=$2 FOR UPDATE`, entry.ReservationID, entry.ConfRef).Scan(&ticketID, &qty, &provider, &providerID, &status, &linesJSON, &reservedEmail); err != nil {
+		if err = tx.QueryRow(c, `SELECT ticket_id::text,quantity,provider,provider_id,status,ticket_lines,email,discounts_quoted FROM ticket_reservations WHERE id=$1 AND conference_id=$2 FOR UPDATE`, entry.ReservationID, entry.ConfRef).Scan(&ticketID, &qty, &provider, &providerID, &status, &linesJSON, &reservedEmail, &quoted); err != nil {
 			return err
 		}
 		if qty != len(entry.Items) || provider != src || (providerID != "" && providerID != entry.ID) || (entry.TicketID != "" && ticketID != entry.TicketID) {
@@ -457,6 +469,29 @@ func AddTickets(ctx *config.AppContext, entry *types.Entry, src string) error {
 			return err
 		}
 	}
+	if paid && entry.ReservationID == "" {
+		// Legacy payments have no reservation. The conference lock serializes
+		// the existence check with ticket insertion, including old callbacks
+		// whose credits cannot safely be inferred from current exchange rates.
+		var existing int
+		if err = tx.QueryRow(c, `SELECT count(*) FROM registrations r
+			WHERE platform=$1 AND checkout_id=$2 AND conference_id=$3
+			AND NOT EXISTS(SELECT 1 FROM ticket_transfers t WHERE t.registration_id=r.id AND t.accepted_at IS NOT NULL)`, src, entry.ID, entry.ConfRef).Scan(&existing); err != nil {
+			return err
+		}
+		if existing > 0 {
+			if existing != len(entry.Items) {
+				return fmt.Errorf("legacy payment ticket count mismatch")
+			}
+			entry.AlreadyFulfilled = true
+			return tx.Commit(c)
+		}
+	}
+	if paid {
+		if err = settleTicketDiscounts(c, tx, entry, src, quoted, rate); err != nil {
+			return err
+		}
+	}
 	if entry.ReservationID == "" && len(entry.Items) > 0 && (entry.Items[0].Type == types.TicketTypeLocal || entry.Items[0].Type == types.TicketTypeStudent) {
 		var mapped string
 		if e := tx.QueryRow(c, `SELECT id::text FROM conference_tickets WHERE conference_id=$1 AND evergreen AND ticket_kind=$2 ORDER BY ticket_key LIKE 'evergreen-%' DESC,id LIMIT 1`, entry.ConfRef, entry.Items[0].Type).Scan(&mapped); e == nil {
@@ -477,7 +512,7 @@ func AddTickets(ctx *config.AppContext, entry *types.Entry, src string) error {
 			)
 			VALUES (
 				$1, $2, $3::uuid,
-				NULLIF($4, '')::uuid,
+				(SELECT id FROM discounts WHERE id=NULLIF($4, '')::uuid),
 				$5, $6, (SELECT person_id FROM person_emails WHERE email = $6::citext),
 				$7, $8, $9, $10, $11, false, $12, NULLIF($13,'')::uuid
 			)

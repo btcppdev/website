@@ -14,9 +14,7 @@ import (
 )
 
 // AffiliateBuyerPctOptions are the slider stops the create + edit
-// pages render. The fixed 20% ceiling means the affiliate's cut is
-// always (20 - buyerPct) — see recordAffiliateUsageFromCheckout for
-// the math.
+// pages render. See getters.AffiliateMath for the split after buyer savings.
 var AffiliateBuyerPctOptions = []uint{0, 5, 10, 15, 20}
 
 // AffiliatePage drives /dashboard/affiliate/new + /edit. The Form

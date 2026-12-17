@@ -8,38 +8,6 @@ import (
 	"time"
 )
 
-// CreateAffiliateCode mints a new DiscountCode row owned by the
-// dashboard user. Caller is responsible for uniqueness; see
-// IsCodeNameAvailable.
-
-// UpdateAffiliateCode patches an existing DiscountCode row owned by
-// an affiliate.
-
-// DeleteAffiliateCode removes the DiscountCode row. Past AffiliateUsage rows
-// stay put and retain their code/email snapshots.
-
-// AffiliateUsageInput is the data needed to record one redemption.
-type AffiliateUsageInput struct {
-	CodeName       string
-	AffiliateEmail string
-	ConfTag        string
-	SavedSats      int64
-	EarnedSats     int64
-	TicketsCount   uint
-}
-
-// ListAffiliateUsage issues a live paginated query for every AffiliateUsageDb
-// row. This is intended for admin/backfill jobs, not request paths.
-
-// UpdateAffiliateUsageSats rewrites the stored sats split on an existing
-// AffiliateUsage row.
-
-// QueryAffiliateUsageByEmail issues a live query against AffiliateUsageDb
-// filtering on the AffiliateEmail field.
-
-// QueryAffiliateUsageByConf issues a live query against AffiliateUsageDb
-// filtering on Conference == confTag.
-
 // AffiliateStatsTotals are the aggregate numbers shown on the dashboard's
 // affiliate section.
 type AffiliateStatsTotals struct {
@@ -103,28 +71,6 @@ func UpdateAffiliateCode(ctx *config.AppContext, codeID, codeName string, buyerP
 
 func DeleteAffiliateCode(ctx *config.AppContext, codeID string) error {
 	return deleteDiscountRowPostgres(ctx, codeID)
-}
-
-func RecordAffiliateUsage(ctx *config.AppContext, in AffiliateUsageInput) error {
-	if ctx == nil || ctx.DB == nil {
-		return fmt.Errorf("database is not configured")
-	}
-	_, err := ctx.DB.Exec(ctx.DatabaseContext(), `
-		INSERT INTO affiliate_usages (
-			discount_id, conference_id, code_name_snapshot, affiliate_email, affiliate_person_id,
-			saved_sats, earned_sats, tickets_count
-		)
-		VALUES (
-			(SELECT id FROM discounts WHERE code_name = $1 LIMIT 1),
-			(SELECT id FROM conferences WHERE tag = $2 LIMIT 1),
-			$1, $3, (SELECT person_id FROM person_emails WHERE email = $3::citext),
-			$4, $5, $6
-		)
-	`, in.CodeName, in.ConfTag, in.AffiliateEmail, in.SavedSats, in.EarnedSats, int(in.TicketsCount))
-	if err != nil {
-		return fmt.Errorf("insert affiliate usage: %w", err)
-	}
-	return nil
 }
 
 func ListAffiliateUsage(ctx *config.AppContext) ([]*types.AffiliateUsage, error) {

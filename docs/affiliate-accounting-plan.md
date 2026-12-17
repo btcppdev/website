@@ -1,7 +1,8 @@
 # Ticket affiliate accounting repair
 
-Status: implementation design following the September 14, 2026 code review.
-No production accounting data has been changed.
+The September 14, 2026 design below records the original review. For the
+implemented subset, operational checks, and December corrections, see
+[Ticket affiliate settlement](ticket-affiliate-settlement.md).
 
 ## Intended behavior
 
@@ -21,7 +22,7 @@ A delayed callback, retry, or later edit to the affiliate code must not change t
 beneficiary or amounts. This is a quoted commission policy, not a claim to use the
 historical market rate at the later settlement instant.
 
-## Current failure points
+## Failure points identified in September
 
 - `RecordAffiliateUsage` inserts a new row without a checkout identity.
 - Stripe's ticket callback repeats affiliate insertion and discount counters on

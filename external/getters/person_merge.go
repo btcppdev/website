@@ -189,6 +189,7 @@ var personMergeRelationshipSpecs = []mergeRelationshipSpec{
 	{Table: "organization_membership_requests", PersonColumn: "reviewed_by_person_id", PrimaryKey: []string{"id"}, Label: "organization membership reviewers"},
 	{Table: "organization_applications", PersonColumn: "submitted_by_person_id", PrimaryKey: []string{"id"}, Label: "organization applications"},
 	{Table: "organization_applications", PersonColumn: "reviewed_by_person_id", PrimaryKey: []string{"id"}, Label: "organization application reviewers"},
+	{Table: "ticket_discount_quotes", PersonColumn: "affiliate_person_id", PrimaryKey: []string{"id"}, Label: "ticket discount quotes"},
 	{Table: "affiliate_usages", PersonColumn: "affiliate_person_id", PrimaryKey: []string{"id"}, Label: "affiliate usages"},
 	{Table: "auth_audit_events", PersonColumn: "person_id", PrimaryKey: []string{"id"}, Label: "authentication audit events"},
 	{Table: "award_distributions", PersonColumn: "completed_by", PrimaryKey: []string{"id"}, Label: "award completions"},

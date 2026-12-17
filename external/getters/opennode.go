@@ -68,8 +68,14 @@ func InitOpenNodeCheckout(ctx *config.AppContext, tixPrice, preDiscountPrice uin
 		}
 		if len(lines) > 0 {
 			metadata.TicketTotalCents = 0
-			metadata.PreDiscountCents = 0
-			metadata.DiscountRef = ""
+			if len(lines) == 1 {
+				// Retain the single-tier attribution in the provider record too.
+				metadata.PreDiscountCents = int64(lines[0].OriginalCents)
+				metadata.DiscountRef = lines[0].DiscountRef
+			} else {
+				metadata.PreDiscountCents = 0
+				metadata.DiscountRef = ""
+			}
 			for _, line := range lines {
 				metadata.TicketTotalCents += int64(line.UnitCents) * int64(line.Quantity)
 			}

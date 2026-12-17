@@ -38,6 +38,19 @@ func TestOpenNodeTicketItemsMixedOrderUsesTicketQuantityOnly(t *testing.T) {
 	}
 }
 
+func TestOpenNodeTicketItemsSourceCurrency(t *testing.T) {
+	charge := &Charge{Currency: "EUR", SourceFiatValue: 283, FiatVal: 310.5,
+		Metadata: &types.OpenNodeMetadata{Currency: "eur", Quantity: 1, PreDiscountCents: 31500}}
+	items, total, err := openNodeTicketItems(charge, types.TicketTypeGeneral)
+	if err != nil || total != 28300 || len(items) != 1 || items[0].BaseCents != 28300 || items[0].OriginalCents != 31500 {
+		t.Fatalf("unexpected affiliate ticket prices %+v %d %v", items, total, err)
+	}
+	charge.Metadata.Currency = "USD"
+	if _, _, err = openNodeTicketItems(charge, types.TicketTypeGeneral); err == nil {
+		t.Fatal("mismatched payment currency accepted")
+	}
+}
+
 func TestOpenNodeTicketItemsRejectsMalformedQuantity(t *testing.T) {
 	for _, quantity := range []float64{0, -1, 1.5, 101} {
 		charge := &Charge{FiatVal: 10, Metadata: &types.OpenNodeMetadata{Quantity: quantity}}

@@ -26,6 +26,8 @@ type (
 		Status            string                  `json:"status"`
 		Description       string                  `json:"description"`
 		FiatVal           float64                 `json:"fiat_value"`
+		SourceFiatValue   float64                 `json:"source_fiat_value"`
+		Currency          string                  `json:"currency"`
 		Price             int64                   `json:"price"`
 		CreatedAt         openNodeUnixTime        `json:"created_at"`
 		HostedCheckoutURL string                  `json:"hosted_checkout_url"`
@@ -43,6 +45,15 @@ type (
 
 	openNodeUnixTime int64
 )
+
+// OpenNode reports the original ticket currency in source_fiat_value.
+// Older charge responses only supplied fiat_value.
+func (charge *Charge) ticketFiatValue() float64 {
+	if charge.SourceFiatValue > 0 {
+		return charge.SourceFiatValue
+	}
+	return charge.FiatVal
+}
 
 func (t *openNodeUnixTime) UnmarshalJSON(data []byte) error {
 	raw := strings.Trim(strings.TrimSpace(string(data)), `"`)

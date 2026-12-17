@@ -25,7 +25,6 @@ import (
 	"sync"
 	"time"
 
-	"btcpp-web/external/coingecko"
 	"btcpp-web/external/getters"
 	"btcpp-web/external/spaces"
 	"btcpp-web/internal/api"
@@ -2833,91 +2832,6 @@ func checkoutEmailSessionKey(confTag string) string {
 	return "checkout-email:" + confTag
 }
 
-// affiliateMath returns (saved, earned) for one checkout. Inputs +
-// outputs share a single unit — sats in this codebase, but the math
-// is unit-agnostic. preDiscountPerTicket is the per-ticket list
-// price BEFORE any discount; paidTotal is what the buyer actually
-// paid; count is the number of tickets. Inputs should be in the same
-// unit, usually fiat cents. The 20% ceiling is fixed: affiliates earn
-// whatever's left after the buyer's actual savings come out of that
-// ceiling. Both outputs are floored at zero to avoid negatives leaking
-// into Notion.
-func affiliateMath(preDiscountPerTicket, count, paidTotal int64) (saved, earned int64) {
-	original := preDiscountPerTicket * count
-	ceiling := original * 20 / 100
-	saved = original - paidTotal
-	if saved < 0 {
-		saved = 0
-	}
-	earned = ceiling - saved
-	if earned < 0 {
-		earned = 0
-	}
-	return saved, earned
-}
-
-// recordAffiliateUsageFromCheckout writes one AffiliateUsage row to
-// Notion when a successful checkout consumed a discount code that
-// has an AffiliateEmail set. The list price + paid total arrive in
-// fiat cents (whatever currency the tier was priced in). Saved/Earned
-// are split in fiat cents first, then converted to sats. Doing the
-// split before BTC conversion keeps a %20 buyer discount from leaving
-// tiny EarnedSats remainders due to spot-price or rounding drift.
-//
-// preDiscountCentsStr is a string from webhook metadata (Stripe map
-// / OpenNode struct); missing or unparseable means we skip recording
-// rather than guessing. CoinGecko fetch failures also skip — a
-// missing row is recoverable (re-run a backfill); a bogus row is
-// not. Failures are logged, never fatal.
-func recordAffiliateUsageFromCheckout(ctx *config.AppContext, conf *types.Conf, entry *types.Entry, preDiscountCentsStr string) {
-	if conf == nil || entry == nil || entry.DiscountRef == "" {
-		return
-	}
-	disc, err := getters.GetDiscountByRef(ctx, entry.DiscountRef)
-	if err != nil || disc == nil || disc.AffiliateEmail == "" {
-		// Non-affiliate code — nothing to record. Errors are
-		// silent because the discount might just be missing
-		// from cache mid-refresh.
-		return
-	}
-	preDiscountCents, err := strconv.ParseInt(strings.TrimSpace(preDiscountCentsStr), 10, 64)
-	if err != nil || preDiscountCents <= 0 {
-		ctx.Err.Printf("affiliate usage skip %s: missing pre-discount-cents (%q)", disc.CodeName, preDiscountCentsStr)
-		return
-	}
-	count := int64(len(entry.Items))
-	if count <= 0 {
-		return
-	}
-	currency := strings.TrimSpace(entry.Currency)
-	if currency == "" {
-		ctx.Err.Printf("affiliate usage skip %s: empty entry.Currency", disc.CodeName)
-		return
-	}
-	savedCents, earnedCents := affiliateMath(preDiscountCents, count, entry.Total)
-	savedSats, err := coingecko.CentsToSats(savedCents, currency)
-	if err != nil {
-		ctx.Err.Printf("affiliate usage skip %s: coingecko saved cents→sats (%s): %s", disc.CodeName, currency, err)
-		return
-	}
-	earnedSats, err := coingecko.CentsToSats(earnedCents, currency)
-	if err != nil {
-		ctx.Err.Printf("affiliate usage skip %s: coingecko earned cents→sats (%s): %s", disc.CodeName, currency, err)
-		return
-	}
-	err = getters.RecordAffiliateUsage(ctx, getters.AffiliateUsageInput{
-		CodeName:       disc.CodeName,
-		AffiliateEmail: disc.AffiliateEmail,
-		ConfTag:        conf.Tag,
-		SavedSats:      savedSats,
-		EarnedSats:     earnedSats,
-		TicketsCount:   uint(count),
-	})
-	if err != nil {
-		ctx.Err.Printf("affiliate usage record %s for %s: %s", disc.CodeName, disc.AffiliateEmail, err)
-	}
-}
-
 // groupSatsCommas formats an int64 sat amount with thousands
 // separators, e.g. 1234567 → "1,234,567". Negative values keep the
 // minus before the grouped digits.
@@ -3012,7 +2926,7 @@ func calcTixHMAC(ctx *config.AppContext, conf *types.Conf, tixPrice uint, discou
 // AffiliateCode. The override semantic — "type a different code
 // and the prior affiliate's credit is dropped" — falls out of this:
 // the discount-ref recorded on the entry is whatever the effective
-// code resolves to, so RecordAffiliateUsage only fires for the
+// code resolves to, so settlement only credits the
 // code that was actually applied.
 func effectiveDiscountCode(typedCode, affiliateCode string) string {
 	if strings.TrimSpace(typedCode) != "" {
@@ -6492,7 +6406,7 @@ func OpenNodeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppCon
 	entry := types.Entry{
 		ID:            charge.ID,
 		ConfRef:       charge.Metadata.ConfRef,
-		Total:         int64(charge.FiatVal * 100),
+		Total:         int64(charge.ticketFiatValue() * 100),
 		Currency:      charge.Metadata.Currency,
 		Created:       time.Unix(int64(charge.CreatedAt), 0),
 		Email:         charge.Metadata.Email,
@@ -6509,7 +6423,7 @@ func OpenNodeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppCon
 		tixType = types.TicketTypeLocal
 	}
 	entry.Items, entry.Total, err = openNodeTicketItems(charge, tixType)
-	if err == nil && charge.Metadata.ReservationID != "" && entry.Total+charge.Metadata.AddOnCents != int64(fiatValueCents(charge.FiatVal)) {
+	if err == nil && charge.Metadata.ReservationID != "" && entry.Total+charge.Metadata.AddOnCents != int64(fiatValueCents(charge.ticketFiatValue())) {
 		err = fmt.Errorf("ticket payment subtotal does not match the charge")
 	}
 	if err != nil {
@@ -6524,13 +6438,6 @@ func OpenNodeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppCon
 		return
 	}
 
-	existingTickets, err := getters.ListRegistrationsByCheckoutID(ctx, entry.ID)
-	if err != nil {
-		ctx.Err.Printf("Unable to check existing OpenNode tickets %s: %v", entry.ID, err)
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-	firstFulfillment := len(existingTickets) == 0
 	err = getters.AddTickets(ctx, &entry, "opennode")
 
 	if err != nil {
@@ -6539,7 +6446,7 @@ func OpenNodeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppCon
 		return
 	}
 	if charge.Metadata.ShopOrderID != "" {
-		transitioned, err := getters.MarkShopOrderPaid(ctx, charge.Metadata.ShopOrderID, "opennode", charge.ID, 0, fiatValueCents(charge.FiatVal))
+		transitioned, err := getters.MarkShopOrderPaid(ctx, charge.Metadata.ShopOrderID, "opennode", charge.ID, 0, fiatValueCents(charge.ticketFiatValue()))
 		if err != nil {
 			ctx.Err.Printf("opennode callback: unable to mark shop order %s paid: %s", charge.Metadata.ShopOrderID, err)
 			w.WriteHeader(http.StatusInternalServerError)
@@ -6559,7 +6466,7 @@ func OpenNodeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppCon
 			}
 		}
 	}
-	if !firstFulfillment {
+	if entry.AlreadyFulfilled {
 		ctx.Infos.Printf("OpenNode callback replay already fulfilled charge %s", entry.ID)
 		w.WriteHeader(http.StatusOK)
 		return
@@ -6587,21 +6494,6 @@ func OpenNodeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppCon
 		}
 	}
 
-	recordTicketCartDiscountUsage(ctx, conf, &entry)
-
-	// Increment discount usage counter
-	if entry.DiscountRef != "" {
-		err = getters.IncrementDiscountUses(ctx, entry.DiscountRef, uint(len(entry.Items)))
-		if err != nil {
-			ctx.Err.Printf("Failed to increment discount uses: %s", err)
-		}
-		preDiscountStr := ""
-		if charge.Metadata.PreDiscountCents > 0 {
-			preDiscountStr = strconv.FormatInt(charge.Metadata.PreDiscountCents, 10)
-		}
-		recordAffiliateUsageFromCheckout(ctx, conf, &entry, preDiscountStr)
-	}
-
 	ctx.Infos.Println("Added ticket!", entry.ID)
 	w.WriteHeader(http.StatusOK)
 }
@@ -6610,13 +6502,16 @@ func openNodeTicketItems(charge *Charge, ticketType string) ([]types.Item, int64
 	if charge == nil || charge.Metadata == nil {
 		return nil, 0, fmt.Errorf("charge metadata is required")
 	}
+	if charge.Currency != "" && !strings.EqualFold(charge.Currency, charge.Metadata.Currency) {
+		return nil, 0, fmt.Errorf("ticket currency does not match the charge")
+	}
 	quantity := charge.Metadata.Quantity
 	if quantity <= 0 || quantity > 100 || math.Trunc(quantity) != quantity {
 		return nil, 0, fmt.Errorf("invalid ticket quantity %v", quantity)
 	}
 	ticketTotal := charge.Metadata.TicketTotalCents
 	if ticketTotal == 0 {
-		ticketTotal = int64(fiatValueCents(charge.FiatVal)) - charge.Metadata.AddOnCents
+		ticketTotal = int64(fiatValueCents(charge.ticketFiatValue())) - charge.Metadata.AddOnCents
 	}
 	if ticketTotal < 0 {
 		return nil, 0, fmt.Errorf("add-on amount exceeds charge total")
@@ -6624,8 +6519,10 @@ func openNodeTicketItems(charge *Charge, ticketType string) ([]types.Item, int64
 	count := int64(quantity)
 	items := make([]types.Item, 0, count)
 	for i := int64(0); i < count; i++ {
+		unit := stripePerTicketAmount(ticketTotal, count, i)
 		items = append(items, types.Item{
-			Total: stripePerTicketAmount(ticketTotal, count, i),
+			OriginalCents: uint(max(0, charge.Metadata.PreDiscountCents)), BaseCents: uint(unit),
+			Total: unit,
 			Desc:  charge.Description,
 			Type:  ticketType,
 		})
@@ -7093,8 +6990,20 @@ func HandleCheckout(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 		if form.PaymentMethod == "card" {
 			provider = "stripe"
 		}
-		if len(form.CartLines) > 0 {
-			form.ReservationID, err = getters.ReserveTicketCart(ctx, conf, form.CartLines, form.Email, provider)
+		// Single-tier discount checkouts need the same immutable price and
+		// beneficiary snapshot as mixed carts.
+		reservedLines := form.CartLines
+		if len(reservedLines) == 0 && form.DiscountRef != "" {
+			unit := form.DiscountPrice
+			if provider == "stripe" {
+				unit = cardSurchargePrice(unit, tix.CardSurchargeBPS)
+			}
+			reservedLines = []types.TicketCartLine{{Ticket: tix, TicketID: tix.ID, Quantity: form.Count,
+				UnitCents: unit * 100, BaseCents: form.DiscountPrice * 100, OriginalCents: tixPrice * 100,
+				DiscountRef: form.DiscountRef, Title: tix.Tier, Kind: ticketKind, Currency: tix.Currency}}
+		}
+		if len(reservedLines) > 0 {
+			form.ReservationID, err = getters.ReserveTicketCart(ctx, conf, reservedLines, form.Email, provider)
 		} else {
 			form.ReservationID, err = getters.ReserveTickets(ctx, conf, tix, form.Count, form.Email, provider)
 		}
@@ -7572,12 +7481,16 @@ func StripeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 		}
 		w.WriteHeader(http.StatusOK)
 		return
-	case "checkout.session.completed":
+	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
 		var checkout stripeCheckoutEvent
 		err := json.Unmarshal(event.Data.Raw, &checkout)
 		if err != nil {
 			ctx.Err.Printf("Error parsing webhook JSON: %v", err)
 			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if event.Type == "checkout.session.async_payment_succeeded" && checkout.Metadata["conf-ref"] == "" {
+			w.WriteHeader(http.StatusOK)
 			return
 		}
 		if attemptID := strings.TrimSpace(checkout.Metadata["service-attempt-id"]); attemptID != "" {
@@ -7658,6 +7571,10 @@ func StripeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 			return
 		}
 
+		if checkout.PaymentStatus != stripe.CheckoutSessionPaymentStatusPaid && !(checkout.PaymentStatus == stripe.CheckoutSessionPaymentStatusNoPaymentRequired && checkout.AmountTotal == 0) {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		confRef, ok := checkout.Metadata["conf-ref"]
 		if !ok {
 			ctx.Infos.Println("No conf-ref present")
@@ -7724,6 +7641,17 @@ func StripeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 
 		entry.TicketID = checkout.Metadata["tix-id"]
 		entry.ReservationID = checkout.Metadata["ticket-reservation-id"]
+		// Pre-quote single-tier sessions carry their prices in signed metadata.
+		if entry.DiscountRef != "" {
+			original, originalErr := strconv.ParseUint(checkout.Metadata["pre-discount-cents"], 10, 64)
+			base, baseErr := strconv.ParseUint(checkout.Metadata["discounted-base-cents"], 10, 64)
+			if originalErr == nil && baseErr == nil {
+				for i := range entry.Items {
+					entry.Items[i].OriginalCents = uint(original)
+					entry.Items[i].BaseCents = uint(base)
+				}
+			}
+		}
 		err = getters.AddTickets(ctx, &entry, "stripe")
 
 		if err != nil {
@@ -7762,19 +7690,9 @@ func StripeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 			}
 		}
 
-		recordTicketCartDiscountUsage(ctx, conf, &entry)
-
-		// Increment discount usage counter
-		if entry.DiscountRef != "" {
-			err = getters.IncrementDiscountUses(ctx, entry.DiscountRef, uint(len(entry.Items)))
-			if err != nil {
-				ctx.Err.Printf("Failed to increment discount uses: %s", err)
-			}
-			affiliateEntry := entry
-			if discountedBaseCents, err := strconv.ParseInt(strings.TrimSpace(checkout.Metadata["discounted-base-cents"]), 10, 64); err == nil && discountedBaseCents > 0 {
-				affiliateEntry.Total = discountedBaseCents * int64(len(entry.Items))
-			}
-			recordAffiliateUsageFromCheckout(ctx, conf, &affiliateEntry, checkout.Metadata["pre-discount-cents"])
+		if entry.AlreadyFulfilled {
+			w.WriteHeader(http.StatusOK)
+			return
 		}
 
 		/* Add to mailing list + send mails */
@@ -7802,10 +7720,14 @@ func stripeTicketItems(lineItems []*stripe.LineItem, ticketType string) ([]types
 		if line == nil || (kind != "" && kind != "ticket") {
 			continue
 		}
-		ticketTotal += line.AmountTotal
+		subtotal := line.AmountSubtotal
+		if subtotal == 0 {
+			subtotal = line.AmountTotal
+		}
+		ticketTotal += subtotal
 		for i := int64(0); i < line.Quantity; i++ {
 			ticketItems = append(ticketItems, types.Item{
-				Total: stripePerTicketAmount(line.AmountTotal, line.Quantity, i),
+				Total: stripePerTicketAmount(subtotal, line.Quantity, i),
 				Desc:  line.Description,
 				Type:  ticketType,
 			})

@@ -1,6 +1,9 @@
 package handlers
 
-import "testing"
+import (
+	"btcpp-web/external/getters"
+	"testing"
+)
 
 func TestAffiliateMath(t *testing.T) {
 	tests := []struct {
@@ -82,7 +85,7 @@ func TestAffiliateMath(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotSaved, gotEarned := affiliateMath(tt.preDiscount, tt.count, tt.paid)
+			gotSaved, gotEarned := getters.AffiliateMath(tt.preDiscount, tt.count, tt.paid)
 			if gotSaved != tt.wantSaved {
 				t.Errorf("savedCents = %d, want %d", gotSaved, tt.wantSaved)
 			}

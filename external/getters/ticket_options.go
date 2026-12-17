@@ -173,6 +173,19 @@ func ReserveTicketCart(app *config.AppContext, conf *types.Conf, lines []types.T
 }
 
 func reserveTicketCart(app *config.AppContext, conf *types.Conf, ticket *types.ConfTicket, quantity uint, email, provider string, lines []types.TicketCartLine) (string, error) {
+	var id, currency string
+	if len(lines) > 0 {
+		currency = lines[0].Currency
+	}
+	err := withTicketRate(currency, func(rate float64) error {
+		var err error
+		id, err = reserveTicketCartAtRate(app, conf, ticket, quantity, email, provider, lines, rate)
+		return err
+	})
+	return id, err
+}
+
+func reserveTicketCartAtRate(app *config.AppContext, conf *types.Conf, ticket *types.ConfTicket, quantity uint, email, provider string, lines []types.TicketCartLine, rate float64) (string, error) {
 	if quantity < 1 || quantity > 8 {
 		return "", fmt.Errorf("choose between 1 and 8 tickets")
 	}
@@ -268,8 +281,17 @@ func reserveTicketCart(app *config.AppContext, conf *types.Conf, ticket *types.C
 			return "", err
 		}
 	}
-	if _, err = tx.Exec(c, `INSERT INTO ticket_reservations(id,conference_id,ticket_id,quantity,email,provider,ticket_lines) VALUES($1,$2,$3,$4,$5,$6,$7)`, id, conf.Ref, ticket.ID, quantity, email, provider, raw); err != nil {
+	if _, err = tx.Exec(c, `INSERT INTO ticket_reservations(id,conference_id,ticket_id,quantity,email,provider,ticket_lines,discounts_quoted) VALUES($1,$2,$3,$4,$5,$6,$7,true)`, id, conf.Ref, ticket.ID, quantity, email, provider, raw); err != nil {
 		return "", err
+	}
+	groups, err := discountTotals(lines)
+	if err != nil {
+		return "", err
+	}
+	for _, g := range groups {
+		if _, err = quoteTicketDiscount(c, tx, id, provider, lines[0].Currency, g, rate, false); err != nil {
+			return "", err
+		}
 	}
 	return id, tx.Commit(c)
 }

@@ -125,7 +125,7 @@ func TestStripeCheckoutNewsletterOptIn(t *testing.T) {
 func TestStripeTicketItemsExcludeMixedCheckoutNonTicketLines(t *testing.T) {
 	lines := []*stripe.LineItem{
 		{
-			Description: "DEV26 ticket", Quantity: 1, AmountTotal: 12500,
+			Description: "DEV26 ticket", Quantity: 1, AmountSubtotal: 12500, AmountTotal: 13000,
 			Price: &stripe.Price{Product: &stripe.Product{Metadata: map[string]string{"line-kind": "ticket"}}},
 		},
 		{

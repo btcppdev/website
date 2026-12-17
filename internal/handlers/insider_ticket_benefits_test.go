@@ -124,6 +124,7 @@ func TestInsiderTicketBenefitPostgres(t *testing.T) {
 	if page.CartBTC != 59850 || page.CartCard != 62848 {
 		t.Fatalf("cart cents btc=%d card=%d", page.CartBTC, page.CartCard)
 	}
+	var cardReservation string
 	for _, method := range []string{"btc", "card"} {
 		form := &types.TixForm{Discount: b.Code, PaymentMethod: method, Email: member + "@example.test"}
 		values := url.Values{"ticket_" + ticketID: {"2"}, "CartQuote": {page.CartQuote}, "CartHMAC": {page.CartHMAC}}
@@ -146,6 +147,10 @@ func TestInsiderTicketBenefitPostgres(t *testing.T) {
 		if err = app.DB.QueryRow(ctx, `SELECT count(*) FROM season_discount_reservations WHERE reservation_id=$1`, reservation).Scan(&holds); err != nil || holds != 0 {
 			t.Fatal("unexpected discount hold", holds, err)
 		}
+		if method == "card" {
+			cardReservation = reservation
+			continue
+		}
 		if err = getters.ReleaseTicketReservation(app, reservation, "stripe", ""); err != nil {
 			t.Fatal(err)
 		}
@@ -161,15 +166,18 @@ func TestInsiderTicketBenefitPostgres(t *testing.T) {
 			t.Fatal(w.Code, w.Body.String())
 		}
 	}
-	d, err := getters.FindDiscount(app, b.Code)
-	if err != nil {
-		t.Fatal(err)
+	// Settle through the same transaction as the provider callback and replay it.
+	entry := &types.Entry{
+		ID: uuid.NewString(), ReservationID: cardReservation, ConfRef: confID,
+		Email: member + "@example.test", Currency: "USD", Created: time.Now(),
+		Total: int64(page.CartCard), Items: make([]types.Item, 2),
 	}
-	entry := &types.Entry{Cart: true, Items: []types.Item{{DiscountRef: d.Ref, OriginalCents: 39900, BaseCents: 19950}, {OriginalCents: 39900, BaseCents: 39900}}}
-	recordTicketCartDiscountUsage(app, conf, entry)
-	entry.AlreadyFulfilled = true
-	recordTicketCartDiscountUsage(app, conf, entry)
-	d, err = getters.FindDiscount(app, initialCode)
+	for i := range 2 {
+		if err = getters.AddTickets(app, entry, "stripe"); err != nil || entry.AlreadyFulfilled != (i == 1) {
+			t.Fatal("settle benefit checkout", i, err)
+		}
+	}
+	d, err := getters.FindDiscount(app, initialCode)
 	if err != nil || d.UsesCount != 1 {
 		t.Fatal("settlement usage", d, err)
 	}

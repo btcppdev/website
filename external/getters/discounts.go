@@ -337,21 +337,6 @@ func queryDiscountsPostgres(ctx *config.AppContext, label string, whereSQL strin
 	return out, nil
 }
 
-func IncrementDiscountUses(ctx *config.AppContext, discountRef string, addCount uint) error {
-	if ctx == nil || ctx.DB == nil {
-		return fmt.Errorf("database is not configured")
-	}
-	_, err := ctx.DB.Exec(ctx.DatabaseContext(), `
-		UPDATE discounts
-		SET uses_count = uses_count + $2
-		WHERE id = $1
-	`, discountRef, int64(addCount))
-	if err != nil {
-		return fmt.Errorf("increment discount uses: %w", err)
-	}
-	return nil
-}
-
 func UpdateDiscount(ctx *config.AppContext, discountID string, in DiscountInput) error {
 	if discountID == "" {
 		return fmt.Errorf("UpdateDiscount: discountID is required")

@@ -184,6 +184,7 @@ func DeletePerson(app *config.AppContext, personID, actorID string) error {
 		`DELETE FROM shop_order_addresses WHERE order_id IN (SELECT id FROM shop_orders WHERE buyer_person_id=$1::uuid OR (buyer_person_id IS NULL AND lower(buyer_email::text)=ANY($4::text[])))`,
 		`UPDATE shop_orders SET buyer_person_id=$2::uuid,buyer_email=$3,buyer_name=(SELECT name FROM people WHERE id=$2::uuid),admin_notes='' WHERE buyer_person_id=$1::uuid OR (buyer_person_id IS NULL AND lower(buyer_email::text)=ANY($4::text[]))`,
 		`UPDATE discounts SET affiliate_person_id=NULL,affiliate_email=NULL WHERE affiliate_person_id=$1::uuid OR lower(affiliate_email::text)=ANY($4::text[])`,
+		`UPDATE ticket_discount_quotes SET affiliate_person_id=NULL,affiliate_email=$3 WHERE affiliate_person_id=$1::uuid OR lower(affiliate_email::text)=ANY($4::text[])`,
 		`UPDATE affiliate_usages SET affiliate_person_id=NULL,affiliate_email=$3 WHERE affiliate_person_id=$1::uuid OR lower(affiliate_email::text)=ANY($4::text[])`,
 		`DELETE FROM organization_applications WHERE submitted_by_person_id=$1::uuid`,
 		`DELETE FROM auth_audit_events WHERE person_id=$1::uuid`,
