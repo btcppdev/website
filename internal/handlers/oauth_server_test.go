@@ -54,7 +54,7 @@ func TestOAuthServerMetadataAdvertisesOnlyImplementedSecureFlows(t *testing.T) {
 		t.Fatalf("PKCE methods = %#v", methods)
 	}
 	grants := document["grant_types_supported"].([]any)
-	if len(grants) != 2 {
+	if len(grants) != 3 || grants[2] != deviceGrantType || document["device_authorization_endpoint"] != "http://localhost:8888/oauth/device_authorization" {
 		t.Fatalf("grants = %#v", grants)
 	}
 }

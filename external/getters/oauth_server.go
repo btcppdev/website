@@ -168,10 +168,7 @@ func StoreConsentedOAuthCode(ctx *config.AppContext, codeHash []byte, code *type
 			}
 		}
 	} else {
-		_, err = tx.Exec(ctx.DatabaseContext(), `INSERT INTO oauth_consents (person_id,client_id,scopes) VALUES ($1::uuid,$2::uuid,$3)
-		ON CONFLICT(person_id,client_id) DO UPDATE SET
-		scopes=CASE WHEN oauth_consents.revoked_at IS NULL THEN ARRAY(SELECT DISTINCT unnest(oauth_consents.scopes || EXCLUDED.scopes)) ELSE EXCLUDED.scopes END,
-		updated_at=now(),revoked_at=NULL`, code.PersonID, code.ClientDBID, code.Scopes)
+		err = grantOAuthConsent(ctx, tx, code.PersonID, code.ClientDBID, code.Scopes)
 		if err != nil {
 			return false, err
 		}
@@ -184,6 +181,14 @@ func StoreConsentedOAuthCode(ctx *config.AppContext, codeHash []byte, code *type
 		return false, err
 	}
 	return true, nil
+}
+
+func grantOAuthConsent(ctx *config.AppContext, tx pgx.Tx, personID, clientID string, scopes []string) error {
+	_, err := tx.Exec(ctx.DatabaseContext(), `INSERT INTO oauth_consents (person_id,client_id,scopes) VALUES ($1::uuid,$2::uuid,$3)
+		ON CONFLICT(person_id,client_id) DO UPDATE SET
+		scopes=CASE WHEN oauth_consents.revoked_at IS NULL THEN ARRAY(SELECT DISTINCT unnest(oauth_consents.scopes || EXCLUDED.scopes)) ELSE EXCLUDED.scopes END,
+		updated_at=now(),revoked_at=NULL`, personID, clientID, scopes)
+	return err
 }
 
 func ListPersonOAuthConsents(ctx *config.AppContext, personID string) ([]*types.OAuthConsent, error) {
@@ -220,6 +225,9 @@ func RevokePersonOAuthConsent(ctx *config.AppContext, personID, clientDBID strin
 	defer tx.Rollback(ctx.DatabaseContext())
 	if _, err := tx.Exec(ctx.DatabaseContext(), `UPDATE oauth_consents SET revoked_at = coalesce(revoked_at, now()), updated_at = now() WHERE person_id = $1::uuid AND client_id = $2::uuid`, personID, clientDBID); err != nil {
 		return fmt.Errorf("revoke OAuth consent: %w", err)
+	}
+	if _, err := tx.Exec(ctx.DatabaseContext(), `DELETE FROM oauth_device_grants WHERE person_id=$1::uuid AND client_id=$2::uuid`, personID, clientDBID); err != nil {
+		return fmt.Errorf("revoke device grants: %w", err)
 	}
 	if _, err := tx.Exec(ctx.DatabaseContext(), `DELETE FROM oauth_authorization_codes WHERE person_id=$1::uuid AND client_id=$2::uuid`, personID, clientDBID); err != nil {
 		return fmt.Errorf("revoke consent authorization codes: %w", err)
@@ -303,6 +311,18 @@ func RedeemOAuthAuthorizationCode(ctx *config.AppContext, codeHash []byte, clien
 		}
 	}
 
+	grant, err := issueOAuthTokens(ctx, tx, storedClientID, personID, scopes, issue)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx.DatabaseContext()); err != nil {
+		return nil, fmt.Errorf("commit OAuth code exchange: %w", err)
+	}
+	return grant, nil
+}
+
+// The caller consumes the grant and commits the tokens in one transaction.
+func issueOAuthTokens(ctx *config.AppContext, tx pgx.Tx, storedClientID, personID string, scopes []string, issue OAuthTokenIssue) (*OAuthTokenGrant, error) {
 	grant := &OAuthTokenGrant{PersonID: personID, ClientDBID: storedClientID, Scopes: scopes}
 	familyID := ""
 	if len(issue.RefreshHash) > 0 && oauthScopePresent(scopes, "offline_access") {
@@ -310,7 +330,7 @@ func RedeemOAuthAuthorizationCode(ctx *config.AppContext, codeHash []byte, clien
 			return nil, fmt.Errorf("create OAuth refresh family: %w", err)
 		}
 	}
-	err = tx.QueryRow(ctx.DatabaseContext(), `
+	err := tx.QueryRow(ctx.DatabaseContext(), `
 		INSERT INTO oauth_access_tokens (selector, token_hash, client_id, person_id, scopes, refresh_family_id, expires_at)
 		VALUES ($1, $2, $3::uuid, $4::uuid, $5, NULLIF($6, '')::uuid, now() + $7::interval)
 		RETURNING id::text, expires_at
@@ -327,9 +347,6 @@ func RedeemOAuthAuthorizationCode(ctx *config.AppContext, codeHash []byte, clien
 		if err != nil {
 			return nil, fmt.Errorf("issue OAuth refresh token: %w", err)
 		}
-	}
-	if err := tx.Commit(ctx.DatabaseContext()); err != nil {
-		return nil, fmt.Errorf("commit OAuth code exchange: %w", err)
 	}
 	return grant, nil
 }
@@ -493,6 +510,7 @@ func CleanupOAuthServerState(ctx *config.AppContext) error {
 		return fmt.Errorf("database is not configured")
 	}
 	statements := []string{
+		`DELETE FROM oauth_device_grants WHERE expires_at < now() - interval '1 day'`,
 		`DELETE FROM oauth_authorization_codes WHERE expires_at < now() - interval '1 day' OR consumed_at < now() - interval '1 day'`,
 		`DELETE FROM oauth_access_tokens WHERE expires_at < now() - interval '7 days' OR revoked_at < now() - interval '7 days'`,
 		`DELETE FROM oauth_refresh_tokens WHERE expires_at < now() - interval '30 days' OR revoked_at < now() - interval '30 days'`,
@@ -547,6 +565,9 @@ func UpdateOAuthClientPermissions(ctx *config.AppContext, clientID string, scope
 		if _, err := tx.Exec(ctx.DatabaseContext(), "UPDATE "+table+" SET revoked_at = coalesce(revoked_at, now()) WHERE client_id = $1::uuid AND NOT (scopes <@ $2::text[])", id, scopes); err != nil {
 			return err
 		}
+	}
+	if _, err := tx.Exec(ctx.DatabaseContext(), "DELETE FROM oauth_device_grants WHERE client_id = $1::uuid AND NOT (scopes <@ $2::text[])", id, scopes); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx.DatabaseContext(), "DELETE FROM oauth_authorization_codes WHERE client_id = $1::uuid AND NOT (scopes <@ $2::text[])", id, scopes); err != nil {
 		return err

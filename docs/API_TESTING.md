@@ -19,6 +19,38 @@ Public endpoints such as `/api/v1/conferences`, `/api/v1/people`, and
 `/api/v1/recordings` do not require a token. List endpoints accept `limit` and
 the opaque `cursor` returned as `meta.next_cursor`.
 
+## Device authorization for Notedita
+
+Migration `202_oauth_device_grants.sql` registers the public client
+`btcpp_notedita` and opts it into the [OAuth device authorization grant](https://www.rfc-editor.org/rfc/rfc8628.html).
+Other clients have device sign-in disabled by default. No client secret is
+distributed to the app. Discovery publishes `device_authorization_endpoint`
+at `/.well-known/oauth-authorization-server`.
+
+1. The device posts a URL-encoded form to `/oauth/device_authorization`
+   with `client_id=btcpp_notedita` and
+   `scope=insider:read insider:review offline_access`.
+2. Display the returned `user_code` and `verification_uri`. The optional
+   `verification_qr_png` is a base64 PNG of `verification_uri_complete`.
+   Keep the private `device_code` in memory and out of URLs, logs and QR codes.
+3. Open the verification page on a second device. The usual bitcoin++ login
+   returns to the verification page. Check that the code on the requesting
+   device matches, then approve or decline. Even existing consent requires
+   this explicit check.
+4. Poll `/oauth/token` with the client ID, private device code and
+   `grant_type=urn:ietf:params:oauth:grant-type:device_code` in a URL-encoded
+   POST body. Wait the advertised interval before each attempt. Continue
+   for `authorization_pending`, add five seconds permanently for `slow_down`,
+   back off on timeouts and stop on other OAuth errors or local expiry.
+5. The ten-minute grant can be exchanged once. Refresh and revoke credentials
+   using the existing OAuth endpoints. Removing the connected app from account
+   settings also invalidates approved grants awaiting exchange.
+
+With `DATABASE_URL` pointing to an isolated, fully migrated PostgreSQL database,
+run `BTCPP_POSTGRES_SMOKE=1 go test ./internal/handlers -run TestOAuthDevice -count=1`.
+The tests use temporary accounts, the site router, and the real approval form.
+They do not send mail.
+
 ## OAuth authorization code with PKCE
 
 Sign in as the seeded global admin and register a public application under

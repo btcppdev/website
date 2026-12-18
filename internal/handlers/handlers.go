@@ -1512,6 +1512,12 @@ func Routes(app *config.AppContext) (http.Handler, error) {
 	r.HandleFunc("/.well-known/oauth-authorization-server", func(w http.ResponseWriter, r *http.Request) {
 		OAuthServerMetadata(w, r, app)
 	}).Methods("GET")
+	r.HandleFunc("/oauth/device_authorization", func(w http.ResponseWriter, r *http.Request) {
+		OAuthDeviceAuthorization(w, r, app)
+	}).Methods("POST")
+	r.HandleFunc("/device", func(w http.ResponseWriter, r *http.Request) {
+		OAuthDeviceVerification(w, r, app)
+	}).Methods("GET", "POST")
 	r.HandleFunc("/oauth/authorize", func(w http.ResponseWriter, r *http.Request) {
 		OAuthAuthorize(w, r, app)
 	}).Methods("GET")

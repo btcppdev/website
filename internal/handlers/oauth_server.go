@@ -47,10 +47,11 @@ func OAuthServerMetadata(w http.ResponseWriter, r *http.Request, ctx *config.App
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"issuer":                                base,
 		"authorization_endpoint":                base + "/oauth/authorize",
+		"device_authorization_endpoint":         base + "/oauth/device_authorization",
 		"token_endpoint":                        base + "/oauth/token",
 		"revocation_endpoint":                   base + "/oauth/revoke",
 		"response_types_supported":              []string{"code"},
-		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
+		"grant_types_supported":                 []string{"authorization_code", "refresh_token", deviceGrantType},
 		"code_challenge_methods_supported":      []string{"S256"},
 		"token_endpoint_auth_methods_supported": []string{"none", "client_secret_basic"},
 		"scopes_supported":                      append(append([]string{}, types.APITokenScopes...), "offline_access"),
@@ -112,7 +113,7 @@ func oauthAccountSetupURL(identity *auth.Identity, next string) string {
 
 func isOAuthProfileSetup(next string) bool {
 	u, err := url.Parse(next)
-	return err == nil && !u.IsAbs() && u.Host == "" && u.Path == "/oauth/authorize"
+	return err == nil && !u.IsAbs() && u.Host == "" && (u.Path == "/oauth/authorize" || u.Path == "/device")
 }
 
 func OAuthAuthorizeDecision(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {
@@ -178,6 +179,7 @@ func OAuthToken(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) 
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := r.ParseForm(); err != nil {
 		writeOAuthTokenError(w, http.StatusBadRequest, "invalid_request", "The token request could not be parsed.")
 		return
@@ -185,6 +187,10 @@ func OAuthToken(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) 
 	rateSubject := r.FormValue("client_id")
 	if basicClient, _, ok := r.BasicAuth(); ok {
 		rateSubject = basicClient
+	} else if r.FormValue("grant_type") == deviceGrantType {
+		// Multiple devices share a public client ID. Limit by source IP here
+		// and by the stored polling interval for this individual grant.
+		rateSubject = ""
 	}
 	if !allowAuthAttempt(ctx, r, rateSubject, 60, time.Minute) {
 		w.Header().Set("Retry-After", "60")
@@ -201,6 +207,10 @@ func OAuthToken(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) 
 		writeOAuthTokenError(w, http.StatusForbidden, "invalid_client", "The browser origin is not registered for this client.")
 		return
 	}
+	if r.FormValue("grant_type") == deviceGrantType {
+		exchangeOAuthDeviceCode(w, r, ctx, client)
+		return
+	}
 	if err := getters.CleanupOAuthServerState(ctx); err != nil {
 		ctx.Err.Printf("cleanup OAuth server state: %s", err)
 	}
@@ -210,7 +220,7 @@ func OAuthToken(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) 
 	case "refresh_token":
 		exchangeOAuthRefreshToken(w, r, ctx, client)
 	default:
-		writeOAuthTokenError(w, http.StatusBadRequest, "unsupported_grant_type", "Supported grant types are authorization_code and refresh_token.")
+		writeOAuthTokenError(w, http.StatusBadRequest, "unsupported_grant_type", "Unsupported grant type. See the OAuth server metadata.")
 	}
 }
 

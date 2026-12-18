@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Connect a device · bitcoin++</title>
+  {{ block "header" . }} {{ end }}
+  <link rel="stylesheet" href="/static/css/login-layout.css?v=20261121-permissions-regular">
+  <style>
+    .auth-card .pair-code { display: block; margin: 1rem 0; font: 600 clamp(1.6rem, 6vw, 2.2rem)/1.2 monospace; letter-spacing: .08em; }
+    .auth-card .auth-form .pair-check { display: flex; gap: .75rem; align-items: center; line-height: 1.45; }
+    .auth-card .auth-form .pair-check input { appearance: auto; flex: none; width: 1.25rem; height: 1.25rem; margin: 0; padding: 0; }
+  </style>
+</head>
+<body class="btcpp-login-page oauth-consent">
+  {{ block "mainnav" . }} {{ end }}
+  <main class="auth-shell auth-shell--simple">
+    <section class="auth-card" aria-labelledby="device-title">
+      {{ if .Result }}
+        <header class="auth-card__head">
+          {{ if eq .Result "allow" }}
+            <h1 id="device-title">Access approved</h1>
+            <p>Return to {{ .Grant.Name }} on your device to finish signing in.</p>
+            <p>You can remove this connection in <a href="/dashboard/settings">account settings</a>.</p>
+          {{ else }}
+            <h1 id="device-title">Request declined</h1>
+            <p>This request can no longer connect a device. You can close this page.</p>
+          {{ end }}
+        </header>
+      {{ else if .Grant }}
+        <header class="auth-card__head">
+          <h1 id="device-title">Connect {{ .Grant.Name }}?</h1>
+          {{ with .Account }}<p>Signed in as <strong>{{ . }}</strong></p>{{ end }}
+          <p>Compare this code with the one on your device.</p>
+          <strong class="pair-code">{{ .Code }}</strong>
+          <p>Only approve a sign-in you started yourself. Decline if someone sent you a link or a code.</p>
+        </header>
+        <ul role="list" class="oauth-consent-scopes" aria-label="Requested permissions">
+          {{ range .Grant.Scopes }}
+            <li><span class="oauth-consent-scopes__check" aria-hidden="true">✓</span><span class="oauth-consent-scopes__description">{{ with index $.ScopeDescriptions . }}{{ . }}{{ else }}{{ . }}{{ end }}</span></li>
+          {{ end }}
+        </ul>
+        <form method="post" action="/device" class="auth-form">
+          <input type="hidden" name="csrf" value="{{ .CSRF }}">
+          <input type="hidden" name="user_code" value="{{ .Code }}">
+          <label class="pair-check"><input type="checkbox" name="matched" value="yes" required> The code on my device matches.</label>
+          <button class="auth-primary" type="submit" name="decision" value="allow">Approve sign-in <span>→</span></button>
+          <div class="auth-form__actions"><button class="auth-text-link" data-site-controls="off" type="submit" name="decision" value="deny" formnovalidate>Decline</button></div>
+        </form>
+      {{ else }}
+        <header class="auth-card__head">
+          <h1 id="device-title">Connect a device</h1>
+          <p>Enter the code shown on the device you want to connect.</p>
+        </header>
+        {{ with .Error }}<div class="auth-alert auth-alert--error" role="alert">{{ . }}</div>{{ end }}
+        <form method="get" action="/device" class="auth-form">
+          <label>Device code<input type="text" name="user_code" placeholder="XXXX-XXXX" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="9" required></label>
+          <button class="auth-primary" type="submit">Check code <span>→</span></button>
+        </form>
+      {{ end }}
+    </section>
+  </main>
+  {{ block "footer" . }} {{ end }}
+</body>
+</html>
