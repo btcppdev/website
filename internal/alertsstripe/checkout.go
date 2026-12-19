@@ -11,6 +11,7 @@ import (
 	"btcpp-web/internal/servicestripe"
 	"github.com/stripe/stripe-go/v86"
 	checkout "github.com/stripe/stripe-go/v86/checkout/session"
+	"github.com/stripe/stripe-go/v86/customer"
 	stripeInvoice "github.com/stripe/stripe-go/v86/invoice"
 	stripePrice "github.com/stripe/stripe-go/v86/price"
 	stripeSubscription "github.com/stripe/stripe-go/v86/subscription"
@@ -23,6 +24,7 @@ var ErrReconcile = servicestripe.ErrReconcile
 // Intent is a frozen, server-owned checkout request, not an HTTP request DTO.
 // Reuse every field (including CreatedAt) when retrying an ambiguous creation.
 type Intent struct {
+	Customer        servicestripe.CustomerRef       `json:"-"`
 	LegalAcceptance *servicebilling.LegalAcceptance `json:"legal_acceptance,omitempty"`
 	ID              string
 	PersonID        string
@@ -35,6 +37,7 @@ type Intent struct {
 }
 
 type Client struct {
+	CreateCustomer     servicestripe.CreateCustomer
 	CancelSubscription func(string, *stripe.SubscriptionCancelParams) (*stripe.Subscription, error)
 	VoidInvoice        func(string, *stripe.InvoiceVoidInvoiceParams) (*stripe.Invoice, error)
 	ListCheckouts      func(*stripe.CheckoutSessionListParams) (*stripe.CheckoutSessionList, error)
@@ -55,7 +58,7 @@ type Client struct {
 }
 
 func NewClient(live bool) Client {
-	return Client{CancelSubscription: stripeSubscription.Cancel, VoidInvoice: stripeInvoice.VoidInvoice, ListCheckouts: listCheckoutPage, Expire: checkout.Expire, ReleaseSchedule: stripeSchedule.Release, Schedule: stripeSchedule.Get, UpdateSchedule: stripeSchedule.Update, CreateSchedule: stripeSchedule.New, PreviewInvoice: stripeInvoice.CreatePreview, UpdateSubscription: stripeSubscription.Update, Create: checkout.New, Retrieve: checkout.Get, Invoice: stripeInvoice.Get, Price: stripePrice.Get, Subscription: stripeSubscription.Get, Live: live, ListInvoices: func(params *stripe.InvoiceListParams) (*stripe.InvoiceList, error) {
+	return Client{CreateCustomer: customer.New, CancelSubscription: stripeSubscription.Cancel, VoidInvoice: stripeInvoice.VoidInvoice, ListCheckouts: listCheckoutPage, Expire: checkout.Expire, ReleaseSchedule: stripeSchedule.Release, Schedule: stripeSchedule.Get, UpdateSchedule: stripeSchedule.Update, CreateSchedule: stripeSchedule.New, PreviewInvoice: stripeInvoice.CreatePreview, UpdateSubscription: stripeSubscription.Update, Create: checkout.New, Retrieve: checkout.Get, Invoice: stripeInvoice.Get, Price: stripePrice.Get, Subscription: stripeSubscription.Get, Live: live, ListInvoices: func(params *stripe.InvoiceListParams) (*stripe.InvoiceList, error) {
 		params.Single = true
 		iter := stripeInvoice.List(params)
 		for iter.Next() {
@@ -68,7 +71,7 @@ func NewClient(live bool) Client {
 }
 
 func serviceCheckoutIntent(in Intent) servicestripe.CheckoutIntent {
-	return servicestripe.CheckoutIntent{ID: in.ID, PersonID: in.PersonID, Email: in.Email, ProductCode: in.Product(), TaxCode: servicebilling.AlertsStripeTaxCode, Quantity: in.PaidSlots, UnitCents: in.AnnualSlotCents(), CreatedAt: in.CreatedAt, ReturnOrigin: in.ReturnBaseURL, SuccessURL: in.ReturnBaseURL + "/services/alerts/checkout/" + in.ID + "?result=returned", CancelURL: in.ReturnBaseURL + "/services/alerts/checkout/" + in.ID + "?result=cancelled"}
+	return servicestripe.CheckoutIntent{Customer: in.Customer, ID: in.ID, PersonID: in.PersonID, Email: in.Email, ProductCode: in.Product(), TaxCode: servicebilling.AlertsStripeTaxCode, Quantity: in.PaidSlots, UnitCents: in.AnnualSlotCents(), CreatedAt: in.CreatedAt, ReturnOrigin: in.ReturnBaseURL, SuccessURL: in.ReturnBaseURL + "/services/alerts/checkout/" + in.ID + "?result=returned", CancelURL: in.ReturnBaseURL + "/services/alerts/checkout/" + in.ID + "?result=cancelled"}
 }
 
 func (c Client) ResolveDeletedCheckout(ctx context.Context, in Intent, reference string) (*Binding, error) {

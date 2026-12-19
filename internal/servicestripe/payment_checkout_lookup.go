@@ -48,7 +48,7 @@ func (c CheckoutClient) FindPaymentCheckout(ctx context.Context, in PaymentCheck
 			if s.Metadata["service-attempt-id"] != in.AttemptID {
 				continue
 			}
-			if s.Metadata["service-order-id"] != in.OrderID || s.Metadata["checkout-kind"] != "service" || s.Livemode != c.Live || s.Mode != "payment" || s.Currency != "usd" || s.AmountTotal != in.TotalCents || s.Subscription != nil || s.Created < from || s.Created > to || found != "" {
+			if !in.Customer.Matches(s) || s.Metadata["service-order-id"] != in.OrderID || s.Metadata["checkout-kind"] != "service" || s.Livemode != c.Live || s.Mode != "payment" || s.Currency != "usd" || s.AmountTotal != in.TotalCents || s.Subscription != nil || s.Created < from || s.Created > to || found != "" {
 				return "", ErrCheckout
 			}
 			found = s.ID

@@ -22,6 +22,7 @@ type AlertsStripeCheckout struct {
 	Intent    alertsstripe.Intent
 	Reference string
 	Closed    bool
+	started   bool
 }
 
 // ReserveAlertsStripeCheckout serializes all account purchase coordinators and
@@ -128,12 +129,17 @@ func AlertsStripeCheckoutForPerson(app *config.AppContext, person, id string) (*
 	}
 	var raw []byte
 	out := &AlertsStripeCheckout{}
-	err := app.DB.QueryRow(app.DatabaseContext(), `SELECT intent,coalesce(stripe_session_id,''),closed_at IS NOT NULL FROM alerts_stripe_checkouts WHERE person_id=$1 AND id=$2`, person, id).Scan(&raw, &out.Reference, &out.Closed)
+	err := app.DB.QueryRow(app.DatabaseContext(), `SELECT intent,coalesce(stripe_session_id,''),closed_at IS NOT NULL,
+ provider_started_at IS NOT NULL, coalesce(stripe_customer_id,''),stripe_customer_live
+ FROM service_stripe_checkouts WHERE person_id=$1 AND id=$2 AND product_family='alerts'`, person, id).Scan(&raw, &out.Reference, &out.Closed, &out.started, &out.Intent.Customer.ID, &out.Intent.Customer.Live)
 	if err != nil {
 		return nil, err
 	}
 	if err = json.Unmarshal(raw, &out.Intent); err != nil {
 		return nil, err
+	}
+	if out.Intent.PersonID != person || out.Intent.ID != id {
+		return nil, alertsstripe.ErrCheckout
 	}
 	return out, nil
 }
@@ -156,7 +162,13 @@ func OpenAlertsStripeCheckout(ctx context.Context, app *config.AppContext, perso
 	if occupied {
 		return "", ErrAlertsStripeCheckoutConflict
 	}
-	if err := markServiceStripeCheckoutStarted(ctx, app, person, id, stored.Intent.Product()); err != nil {
+	if !stored.started && stored.Reference == "" {
+		stored.Intent.Customer, err = resolveStripeCustomer(ctx, app, person, client.Live, client.CreateCustomer)
+		if err != nil {
+			return "", err
+		}
+	}
+	if err := markServiceStripeCheckoutStarted(ctx, app, person, id, stored.Intent.Product(), stored.Intent.Customer); err != nil {
 		return "", err
 	}
 	reference, destination, providerErr := client.Open(ctx, stored.Intent, stored.Reference, time.Now().UTC())

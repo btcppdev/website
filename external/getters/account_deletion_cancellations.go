@@ -19,6 +19,7 @@ func ReconcileDeletedAccountCancellation(ctx context.Context, app *config.AppCon
 	var id, person, product, subscription, reference string
 	var attempt int64
 	var raw, intent []byte
+	var customer servicestripe.CustomerRef
 	err := app.DB.QueryRow(ctx, `WITH due AS (
 	 SELECT j.checkout_id FROM account_deletion_cancellations j
 	 WHERE j.state='pending' AND j.next_attempt_at<=$2 AND j.lease_until<=$2 AND ($1='' OR j.checkout_id::text=$1)
@@ -26,11 +27,11 @@ func ReconcileDeletedAccountCancellation(ctx context.Context, app *config.AppCon
 	), claimed AS (
 	 UPDATE account_deletion_cancellations j SET attempts=attempts+1,lease_until=$3 FROM due
 	 WHERE j.checkout_id=due.checkout_id RETURNING j.*
-	) SELECT j.checkout_id::text,j.person_id::text,c.product_code,j.attempts,coalesce(s.subscription_id,''),s.binding,c.intent,coalesce(c.stripe_session_id,'')
+	) SELECT j.checkout_id::text,j.person_id::text,c.product_code,j.attempts,coalesce(s.subscription_id,''),s.binding,c.intent,coalesce(c.stripe_session_id,''),coalesce(c.stripe_customer_id,''),c.stripe_customer_live
 	 FROM claimed j JOIN service_stripe_checkouts c ON c.id=j.checkout_id
 	 LEFT JOIN alerts_stripe_current_subscriptions s ON s.checkout_id=j.checkout_id
 	 WHERE c.person_id IS NULL AND NOT EXISTS(SELECT 1 FROM people WHERE id=j.person_id)
-	 AND EXISTS(SELECT 1 FROM account_deletion_deliveries d WHERE d.person_id=j.person_id)`, checkoutID, now, now.Add(2*time.Minute)).Scan(&id, &person, &product, &attempt, &subscription, &raw, &intent, &reference)
+	 AND EXISTS(SELECT 1 FROM account_deletion_deliveries d WHERE d.person_id=j.person_id)`, checkoutID, now, now.Add(2*time.Minute)).Scan(&id, &person, &product, &attempt, &subscription, &raw, &intent, &reference, &customer.ID, &customer.Live)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil
 	}
@@ -67,7 +68,7 @@ func ReconcileDeletedAccountCancellation(ctx context.Context, app *config.AppCon
 			return nil
 		}
 		if servicebilling.IsAlertsProduct(product) {
-			var in alertsstripe.Intent
+			in := alertsstripe.Intent{Customer: customer}
 			if json.Unmarshal(intent, &in) != nil || in.ID != id || in.PersonID != person {
 				return finish("review", servicestripe.ErrCheckout)
 			}
@@ -90,7 +91,7 @@ func ReconcileDeletedAccountCancellation(ctx context.Context, app *config.AppCon
 				subscription = recovered.SubscriptionID
 			}
 		} else {
-			var in servicestripe.CheckoutIntent
+			in := servicestripe.CheckoutIntent{Customer: customer}
 			if json.Unmarshal(intent, &in) != nil || in.ID != id || in.PersonID != person || in.ProductCode != product {
 				return finish("review", servicestripe.ErrCheckout)
 			}

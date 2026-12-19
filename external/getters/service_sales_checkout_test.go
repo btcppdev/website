@@ -51,7 +51,7 @@ func TestStoppedSalesExpireCheckoutPostgres(t *testing.T) {
 					}
 					id = stored.Intent.ID
 				}
-				if err := markServiceStripeCheckoutStarted(ctx, app, person, id, product); err != nil {
+				if err := markServiceStripeCheckoutStarted(ctx, app, person, id, product, servicestripe.CustomerRef{}); err != nil {
 					t.Fatal(err)
 				}
 				session := &stripe.CheckoutSession{ID: "cs_" + id, Created: time.Now().Unix(), Mode: "subscription", Status: "open", PaymentStatus: "unpaid", ClientReferenceID: id, Metadata: map[string]string{"account_id": person, "checkout_intent": id, "product": product}}

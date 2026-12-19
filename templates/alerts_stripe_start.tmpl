@@ -16,6 +16,7 @@
 <input type="hidden" name="legal_version" value="{{ .Version }}">
 <label><input type="checkbox" name="accept_terms" value="yes" required> I agree to these Terms of Service and acknowledge the Privacy Policy.</label>
 {{ end }}
+<p class="service-note">At Stripe Checkout, you can use a saved card or save one for future bitcoin++ purchases in Alerts and Insider Edition. Saving a card is optional and separate from annual renewal.</p>
 <button type="submit" class="service-primary">Continue with card · {{ .Total }}/year</button></form>
 {{ else }}<p role="status">Card checkout is not configured here yet.</p>{{ end }}
 <p><a href="https://alerts.btcpp.dev/terms">Terms</a> · <a href="https://alerts.btcpp.dev/privacy">Privacy</a></p>

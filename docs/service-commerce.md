@@ -1,5 +1,112 @@
 # Shared service commerce
 
+## Shared Stripe customers
+
+Migration 209 adds a Stripe customer profile for each bitcoin++ account and
+Stripe mode. Alerts subscriptions, Insider memberships and Insider one-time
+card checkouts use it. It does not enable any disabled product, change the
+card used by a subscription, or authorize a new charge.
+
+Run [the read-only audit](../ops/stripe-customer-audit.sql) before rollout.
+It counts subscription bindings in the application database, including closed
+checkouts. It cannot find Stripe customers created outside this ledger.
+The unbound checkout count spans both modes. Resolve ownership conflicts
+before choosing a preferred customer. Never link customers by email.
+
+Apply the migration before the new checkout code. The Stripe key needs
+permission to create customers. No bulk import is required. On the first new
+checkout the server reuses an unambiguous historical customer or creates one
+with the account's verified email. Old checkout requests keep their original
+parameters. The checkout records the expected customer before the Stripe
+request and checks that customer again on return and during reconciliation.
+Subscription checkout keeps billing address collection enabled and uses
+[Stripe's address update option](https://docs.stripe.com/tax/checkout/page)
+for automatic tax.
+
+Customer creation uses a 30-second lease and a durable request ID shared
+across services. A failed request can be retried with the same parameters.
+After 23 hours, an unresolved request requires review because
+[Stripe can prune idempotency keys after 24 hours](https://docs.stripe.com/api/idempotent_requests).
+For a pending profile, compare its request ID with Stripe's
+`customer_request` metadata and verify the account ID and mode before
+reconciling. For conflicting historical owners, check the original subscription
+and checkout records. Preserve the existing subscription bindings and card
+assignments. Account deletion removes the reusable profile while retaining
+the checkout evidence needed for cancellation.
+
+In Stripe test mode, start one Alerts checkout and one Insider checkout for
+the same verified account. Check that both sessions have the same customer,
+that the billing address produces the expected tax, and that replaying a
+checkout returns the same session. Repeat with an account that already has
+a subscription and verify its renewal payment method is unchanged.
+
+## Optional card saving at checkout
+
+New Alerts subscriptions, Insider Edition memberships and Insider one-time
+card purchases use [Stripe Checkout's save checkbox](https://docs.stripe.com/payments/checkout/save-during-payment?ui=full-page).
+Stripe keeps the card details and records the buyer's choice. Checkout can
+offer cards saved on the shared customer with `allow_redisplay=always` in
+either service. The buyer confirms each new purchase.
+
+Leaving the box unchecked on a new subscription still allows renewals.
+Cards retained only for renewals stay out of the list for new purchases.
+Existing cards keep their permissions. Subscription card updates and retries
+of older email-only checkouts do not offer the checkbox.
+
+To check both choices in Stripe test mode, use two fresh bitcoin++ accounts
+and enter a new test card for each. Avoid using a wallet or Link.
+
+1. Complete an Alerts subscription with the box checked. Start an Insider
+   membership on the same account. Verify the saved card is offered and no
+   purchase completes until the buyer confirms.
+2. With the second account, complete an Insider membership with the box
+   unchecked. Verify the subscription has a renewal payment method and
+   the card is absent when starting an Alerts checkout.
+
+## Managing cards and recovering payments
+
+The private [Payment methods](https://btcpp.dev/dashboard/payment-methods)
+page is available from the profile, account settings and Purchases & billing.
+Insider and Alerts can link to it with `?from=insider`, `?from=beta` or
+`?from=alerts` for a fixed link back. The signed-in bitcoin++ account owns
+every action. The origin only chooses the return link.
+
+Opening the page reads Stripe's current cards and subscriptions. It can
+read an unambiguous historical customer before the first shared checkout.
+Conflicting owners or customer IDs require review. No card details are
+stored locally and no new migration is needed beyond 209.
+
+- **Add a card** requires explicit consent. Stripe Checkout runs in setup
+  mode and records the consent version and account on the SetupIntent.
+  The return opens the profile again to show Stripe's current state.
+  Adding a card leaves the invoice default and renewal assignments intact.
+- **Change renewal card** updates only the selected subscription's
+  `default_payment_method`. The current card reflects Stripe's
+  [subscription override and invoice fallback](https://docs.stripe.com/api/subscriptions/object).
+  Only unexpired cards saved for reuse are offered as replacements. To
+  change a card used by two subscriptions, select the replacement separately
+  for each. Scheduled subscription changes can temporarily block this action.
+- **Remove** requires confirmation because [Stripe detachment is permanent](https://docs.stripe.com/api/payment_methods/detach).
+  The server checks current Stripe subscriptions, including any still missing
+  from the local ledger. Active assignments, pending subscription changes
+  and open or draft invoices prevent removal.
+- **Review payment** opens Stripe's [hosted invoice page](https://docs.stripe.com/invoicing/hosted-invoice-page)
+  for a verified, outstanding initial or renewal invoice. Buyers can pay or
+  complete bank verification there. The shared webhook and reconciliation
+  workers verify settlement and update access. Partially paid invoices,
+  prorations and mismatched billing evidence require separate review.
+
+Deploy the shared page before the Insider shortcut. Use the same Stripe
+account and mode as checkout. The server needs access to customer and
+payment method reads, customer and setup session creation, payment method
+detachment, invoice and subscription reads, and subscription updates.
+In test mode, try replacing one of two renewal assignments on the same
+card. Confirm that the other keeps its original card and blocks removal.
+Check a failed renewal with bank verification and confirm that a canceled
+or abandoned payment leaves the invoice outstanding.
+
+## Service pricing
+
 Alerts card subscriptions renew annually at $24 per additional repository, tax
 inclusive, with three free repositories. Increases are prorated and decreases
 apply at annual renewal. Deploy this pricing change together with the Alerts UI

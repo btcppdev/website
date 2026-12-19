@@ -42,7 +42,7 @@ func TestServiceStripeRecoverySchedulePostgres(t *testing.T) {
 			}
 		}
 		if i == 5 {
-			if err := markServiceStripeCheckoutStarted(ctx, app, person, stored.Intent.ID, stored.Intent.ProductCode); err != nil {
+			if err := markServiceStripeCheckoutStarted(ctx, app, person, stored.Intent.ID, stored.Intent.ProductCode, servicestripe.CustomerRef{}); err != nil {
 				t.Fatal(err)
 			}
 		}

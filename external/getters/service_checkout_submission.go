@@ -4,12 +4,13 @@ import (
 	"context"
 
 	"btcpp-web/internal/config"
+	"btcpp-web/internal/servicestripe"
 )
 
 // Commit before provider I/O. Even a timeout or process crash then leaves durable
 // evidence that Stripe may have received a request. Sales stop serializes with
 // this claim; a closed reservation can never be submitted later.
-func markServiceStripeCheckoutStarted(ctx context.Context, app *config.AppContext, person, id, product string) error {
+func markServiceStripeCheckoutStarted(ctx context.Context, app *config.AppContext, person, id, product string, ref servicestripe.CustomerRef) error {
 	tx, err := app.DB.Begin(ctx)
 	if err != nil {
 		return err
@@ -18,7 +19,12 @@ func markServiceStripeCheckoutStarted(ctx context.Context, app *config.AppContex
 	if err := requireServiceSales(ctx, tx, product); err != nil {
 		return err
 	}
-	result, err := tx.Exec(ctx, `UPDATE service_stripe_checkouts SET provider_started_at=coalesce(provider_started_at,now()) WHERE id=$1 AND person_id=$2 AND product_code=$3 AND closed_at IS NULL`, id, person, product)
+	result, err := tx.Exec(ctx, `UPDATE service_stripe_checkouts SET
+  provider_started_at=coalesce(provider_started_at,now()),stripe_customer_id=nullif($4,''),stripe_customer_live=$5
+ WHERE id=$1 AND person_id=$2 AND product_code=$3 AND closed_at IS NULL
+ AND ((provider_started_at IS NULL AND stripe_session_id IS NULL) OR
+      (coalesce(stripe_customer_id,'')=$4 AND stripe_customer_live=$5))
+ AND ($4='' OR EXISTS (SELECT 1 FROM service_stripe_customers WHERE person_id=$2 AND customer_id=$4 AND live=$5))`, id, person, product, ref.ID, ref.Live)
 	if err != nil {
 		return err
 	}

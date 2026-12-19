@@ -11,10 +11,11 @@ import (
 
 // PaymentCheckout identifies a one-off session from immutable local accounting.
 type PaymentCheckout struct {
-	AttemptID  string `json:"attempt_id"`
-	OrderID    string `json:"order_id"`
-	Reference  string `json:"reference"`
-	TotalCents int64  `json:"total_cents"`
+	Customer   CustomerRef `json:"-"`
+	AttemptID  string      `json:"attempt_id"`
+	OrderID    string      `json:"order_id"`
+	Reference  string      `json:"reference"`
+	TotalCents int64       `json:"total_cents"`
 }
 
 type PaymentCheckoutExpiration struct {
@@ -42,7 +43,7 @@ func (c CheckoutClient) ExpirePaymentCheckout(ctx context.Context, in PaymentChe
 		return nil, err
 	}
 	valid := func(s *stripe.CheckoutSession) bool {
-		return s != nil && s.ID == in.Reference && s.Mode == "payment" && s.Livemode == c.Live && s.Metadata["checkout-kind"] == "service" && s.Metadata["service-attempt-id"] == in.AttemptID && s.Metadata["service-order-id"] == in.OrderID && s.Currency == "usd" && s.AmountTotal == in.TotalCents && s.Subscription == nil
+		return s != nil && in.Customer.Matches(s) && s.ID == in.Reference && s.Mode == "payment" && s.Livemode == c.Live && s.Metadata["checkout-kind"] == "service" && s.Metadata["service-attempt-id"] == in.AttemptID && s.Metadata["service-order-id"] == in.OrderID && s.Currency == "usd" && s.AmountTotal == in.TotalCents && s.Subscription == nil
 	}
 	if !valid(s) {
 		return nil, ErrCheckout

@@ -25,7 +25,8 @@
     <div>
       {{ if .PublicURL }}<a href="{{ .PublicURL }}">View public →</a>{{ end }}
       {{ if and (eq .Mode "edit") (not .IsAdmin) }}<a href="/dashboard/profile/badges">Manage badges →</a>
-      <a href="/dashboard/profile/keys">PGP keys →</a>{{ end }}
+      <a href="/dashboard/profile/keys">PGP keys →</a>
+      <a href="/dashboard/payment-methods">Payment methods →</a>{{ end }}
       <button type="submit" form="SpeakerProfileForm">{{ if eq .Mode "edit" }}Save changes{{ else if .IsAdmin }}Create profile{{ else }}Create account{{ end }}</button>
     </div>
   </div>

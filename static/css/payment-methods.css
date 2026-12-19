@@ -1,0 +1,55 @@
+.payment-methods .account-settings-hero {
+  grid-template-columns: minmax(0, 1fr) auto;
+  overflow-wrap: anywhere;
+}
+.payment-methods .pm-row, .payment-methods .pm-add {
+  padding: 22px 24px;
+  border-top: 1px solid var(--settings-line);
+  font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif;
+}
+.payment-methods .pm-row, .payment-methods .pm-card, .payment-methods .pm-add label {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.payment-methods .pm-row { flex-wrap: wrap; justify-content: space-between; }
+.payment-methods .pm-card { min-width: 260px; }
+.payment-methods .pm-card__icon {
+  width: 52px;
+  height: 34px;
+  border-radius: 5px;
+  background: linear-gradient(165deg, transparent 63%, #ffffff29 63%), linear-gradient(#393b3b 18%, #ff8a2c 18% 38%, #393b3b 38%);
+  box-shadow: 3px 3px #ffd5ae;
+}
+.payment-methods .pm-row__info { flex: 1 1 220px; min-width: 0; }
+.payment-methods h3 { margin: 0; font-size: 19px; font-weight: 650; }
+.payment-methods p { margin: 4px 0; color: var(--settings-muted); }
+.payment-methods .pm-row > span { color: var(--settings-muted); font-size: 14px; }
+.payment-methods summary, .payment-methods a { font-weight: 600; }
+.payment-methods summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.payment-methods details[open] { flex: 1 0 100%; }
+.payment-methods details form { max-width: 32rem; margin-top: 12px; }
+.payment-methods select, .payment-methods button {
+  display: block;
+  padding: 11px 15px;
+  margin-top: 10px;
+  border: 1px solid #343638;
+  border-radius: 5px;
+  max-width: 100%;
+  font: inherit;
+  color: #343638;
+  background: white;
+}
+.payment-methods button { cursor: pointer; font-weight: 600; background: #343638; color: white; }
+.payment-methods button:hover { background: #111; }
+.payment-methods button.pm-remove { background: #972e21; }
+.payment-methods .pm-add { scroll-margin-top: 120px; background: #faf6ef; }
+.payment-methods .pm-add label { max-width: 46rem; align-items: flex-start; gap: 10px; margin: 16px 0; cursor: pointer; }
+.payment-methods .pm-add input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; }
+@media (max-width: 700px) {
+  .payment-methods .account-settings-hero { grid-template-columns: 1fr; gap: 14px; }
+  .payment-methods .pm-row, .payment-methods .pm-add { padding: 16px; }
+  .payment-methods .pm-card { width: 100%; min-width: 0; }
+  .payment-methods .pm-row__info { flex-basis: 100%; }
+  .payment-methods details { max-width: 100%; }
+}

@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stripe/stripe-go/v86"
 	"github.com/stripe/stripe-go/v86/checkout/session"
+	"github.com/stripe/stripe-go/v86/customer"
 )
 
 const (
@@ -125,7 +126,7 @@ func CreateInsiderCheckout(w http.ResponseWriter, r *http.Request, app *config.A
 		return
 	}
 	if request.BillingMode == "recurring" {
-		serveInsiderRecurringCheckout(w, r, app, request, servicestripe.CheckoutClient{Create: session.New, Retrieve: session.Get, Live: strings.HasPrefix(app.Env.StripeKey, "sk_live_")})
+		serveInsiderRecurringCheckout(w, r, app, request, servicestripe.CheckoutClient{CreateCustomer: customer.New, Create: session.New, Retrieve: session.Get, Live: servicestripe.IsLiveKey(app.Env.StripeKey)})
 		return
 	}
 	if request.BillingMode != "" && request.BillingMode != "fixed_term" {
@@ -151,7 +152,11 @@ func CreateInsiderCheckout(w http.ResponseWriter, r *http.Request, app *config.A
 		writeInsiderServiceError(w, status, "The purchase could not be created.")
 		return
 	}
-	attempt, err := getters.BeginServicePayment(app, request.PersonID, purchase.OrderID)
+	attempt, err := getters.BeginInsiderPayment(r.Context(), app, request.PersonID, purchase.OrderID, servicestripe.IsLiveKey(app.Env.StripeKey), customer.New)
+	if errors.Is(err, getters.ErrStripeCustomerReview) {
+		writeInsiderServiceError(w, http.StatusConflict, stripeCustomerReviewMessage)
+		return
+	}
 	if err != nil {
 		app.Err.Printf("begin Insider payment for order %s: %s", purchase.OrderID, err)
 		writeInsiderServiceError(w, http.StatusInternalServerError, "The payment could not be started.")
@@ -267,7 +272,7 @@ func startInsiderProviderCheckout(app *config.AppContext, request insiderCheckou
 			if err != nil {
 				return "", "", err
 			}
-			return checkout.URL, checkout.ID, nil
+			return insiderStripeDestination(checkout, attempt, purchase.OrderID)
 		case "opennode":
 			charge, err := GetCharge(app, attempt.Reference)
 			if err != nil {
@@ -287,7 +292,6 @@ func startInsiderProviderCheckout(app *config.AppContext, request insiderCheckou
 		return payment.HostedCheckoutURL, payment.ID, nil
 	}
 	params := &stripe.CheckoutSessionParams{
-		CustomerEmail: stripe.String(purchase.BuyerEmail),
 		LineItems: []*stripe.CheckoutSessionLineItemParams{{
 			PriceData: &stripe.CheckoutSessionLineItemPriceDataParams{
 				ProductData: &stripe.CheckoutSessionLineItemPriceDataProductDataParams{Name: stripe.String(quote.Name)},
@@ -301,12 +305,28 @@ func startInsiderProviderCheckout(app *config.AppContext, request insiderCheckou
 		Mode: stripe.String(string(stripe.CheckoutSessionModePayment)), SuccessURL: stripe.String(request.SuccessURL), CancelURL: stripe.String(request.CancelURL),
 		AutomaticTax: &stripe.CheckoutSessionAutomaticTaxParams{Enabled: stripe.Bool(false)}, ExpiresAt: stripe.Int64(quote.ExpiresAt.Unix()),
 	}
+	if err := attempt.Customer.Apply(params, purchase.BuyerEmail); err != nil {
+		return "", "", err
+	}
 	params.SetIdempotencyKey(attempt.ID)
 	checkout, err := session.New(params)
 	if err != nil {
 		return "", "", err
 	}
-	return checkout.URL, checkout.ID, nil
+	return insiderStripeDestination(checkout, attempt, purchase.OrderID)
+}
+
+func insiderStripeDestination(s *stripe.CheckoutSession, attempt *getters.ServicePaymentAttempt, order string) (string, string, error) {
+	if s == nil || !attempt.Customer.Matches(s) || !strings.HasPrefix(s.ID, "cs_") ||
+		(attempt.Reference != "" && s.ID != attempt.Reference) || s.Mode != "payment" || s.Metadata["checkout-kind"] != "service" ||
+		s.Metadata["service-attempt-id"] != attempt.ID || s.Metadata["service-order-id"] != order || s.Currency != "usd" || s.AmountTotal != attempt.TotalCents || s.Status != "open" {
+		return "", "", getters.ErrServicePayment
+	}
+	u, err := url.Parse(s.URL)
+	if err != nil || u.Scheme != "https" || u.Host != "checkout.stripe.com" || u.User != nil {
+		return "", "", getters.ErrServicePayment
+	}
+	return s.URL, s.ID, nil
 }
 
 func allowedInsiderReturnURL(raw, configuredOrigins string) bool {

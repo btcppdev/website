@@ -1,5 +1,15 @@
 BEGIN;
 
+-- A local copy must never replay a pending Stripe customer request with the
+-- production email address or request key. Older backups predate migration 209.
+DO $$
+BEGIN
+    IF to_regclass('public.service_stripe_customers') IS NOT NULL THEN
+        DELETE FROM service_stripe_customers;
+    END IF;
+END;
+$$;
+
 UPDATE conferences
 SET orient_cal_notif = '';
 
@@ -30,7 +40,10 @@ SET phone = '',
   instagram = '',
   linkedin = '',
   website_url = '',
-  tshirt = '';
+  tshirt = ''
+-- Deleted profiles are already anonymous and protected against updates.
+-- Backups from before migration 108 have no is_deleted_account column.
+WHERE NOT coalesce((to_jsonb(people)->>'is_deleted_account')::boolean, false);
 
 UPDATE organizations
 SET email = NULL,

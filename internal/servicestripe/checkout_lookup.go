@@ -46,7 +46,7 @@ func (c CheckoutClient) FindExistingCheckout(ctx context.Context, in CheckoutInt
 			if s.ClientReferenceID != in.ID && s.Metadata["checkout_intent"] != in.ID {
 				continue
 			}
-			if s.ClientReferenceID != in.ID || s.Metadata["checkout_intent"] != in.ID || s.Metadata["account_id"] != in.PersonID || s.Metadata["product"] != in.ProductCode || s.Livemode != c.Live || s.Mode != "subscription" || s.Created < from || s.Created > to || found != "" {
+			if !in.Customer.Matches(s) || s.ClientReferenceID != in.ID || s.Metadata["checkout_intent"] != in.ID || s.Metadata["account_id"] != in.PersonID || s.Metadata["product"] != in.ProductCode || s.Livemode != c.Live || s.Mode != "subscription" || s.Created < from || s.Created > to || found != "" {
 				return "", ErrCheckout
 			}
 			found = s.ID

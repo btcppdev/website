@@ -78,11 +78,11 @@ func TestRefundAccessDecisionPostgres(t *testing.T) {
 			// Admin retention races with a provider response. Its reference must be
 			// saved for reconciliation, but no overlapping payment URL may escape.
 			sessionID := "cs_test_" + saved.Intent.ID
-			client := alertsstripe.Client{Create: func(*stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error) {
+			client := alertsstripe.Client{CreateCustomer: testStripeCustomer, Create: func(*stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error) {
 				if e := RecordServiceRefundAccessDecision(ctx, app, person, "stripe", refund.RefundReference, "retain", "Keep paid allowance after exceptional refund"); e != nil {
 					t.Fatal(e)
 				}
-				return &stripe.CheckoutSession{ID: sessionID, Status: "open", Mode: "subscription", ExpiresAt: time.Now().Add(time.Hour).Unix(), ClientReferenceID: saved.Intent.ID, Metadata: map[string]string{"product": "alerts.repository-slots", "account_id": person, "checkout_intent": saved.Intent.ID}, URL: "https://checkout.stripe.com/c/pay/" + sessionID}, nil
+				return &stripe.CheckoutSession{Customer: &stripe.Customer{ID: "cus_" + person}, ID: sessionID, Status: "open", Mode: "subscription", ExpiresAt: time.Now().Add(time.Hour).Unix(), ClientReferenceID: saved.Intent.ID, Metadata: map[string]string{"product": "alerts.repository-slots", "account_id": person, "checkout_intent": saved.Intent.ID}, URL: "https://checkout.stripe.com/c/pay/" + sessionID}, nil
 			}}
 			if destination, e := OpenAlertsStripeCheckout(ctx, app, person, saved.Intent.ID, client); !errors.Is(e, ErrAlertsStripeCheckoutConflict) || destination != "" {
 				t.Fatal("concurrent retained access exposed payment link", destination, e)
@@ -105,7 +105,7 @@ func TestRefundAccessDecisionPostgres(t *testing.T) {
 			if e != nil || len(inspected) != 1 || !inspected[0].AccessConflict || inspected[0].State != "referenced" || inspected[0].SessionReference != sessionID {
 				t.Fatal("operator inspection hid retained access conflict", inspected, e)
 			}
-			session := &stripe.CheckoutSession{ID: sessionID, Status: "open", Mode: "subscription", PaymentStatus: "unpaid", ClientReferenceID: saved.Intent.ID, Metadata: map[string]string{"product": "alerts.repository-slots", "account_id": person, "checkout_intent": saved.Intent.ID}}
+			session := &stripe.CheckoutSession{Customer: &stripe.Customer{ID: "cus_" + person}, ID: sessionID, Status: "open", Mode: "subscription", PaymentStatus: "unpaid", ClientReferenceID: saved.Intent.ID, Metadata: map[string]string{"product": "alerts.repository-slots", "account_id": person, "checkout_intent": saved.Intent.ID}}
 			client.Retrieve = func(string, *stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error) { return session, nil }
 			expirationCalls := 0
 			client.Expire = func(string, *stripe.CheckoutSessionExpireParams) (*stripe.CheckoutSession, error) {

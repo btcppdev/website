@@ -83,7 +83,14 @@ func TestServiceStripeEventPostgres(t *testing.T) {
 	price := &stripe.Price{ID: "price_" + id, Currency: "usd", UnitAmount: 2100, TaxBehavior: "exclusive", Type: "recurring", Recurring: &stripe.PriceRecurring{Interval: "month", IntervalCount: 1}, Product: &stripe.Product{ID: "prod_" + id, TaxCode: &stripe.TaxCode{ID: terms.TaxCode}}}
 	session := &stripe.CheckoutSession{ID: "cs_" + id, Mode: "subscription", Status: "open", ExpiresAt: time.Now().Add(time.Hour).Unix(), ClientReferenceID: id, Metadata: meta, Customer: &stripe.Customer{ID: "cus_" + person}, Subscription: &stripe.Subscription{ID: "sub_" + id}, LineItems: &stripe.LineItemList{Data: []*stripe.LineItem{{Quantity: 1, Price: price}}}}
 	session.URL = "https://checkout.stripe.com/c/pay/" + session.ID
-	checkout := servicestripe.CheckoutClient{Create: func(*stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error) { return session, nil }, Retrieve: func(string, *stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error) { return session, nil }}
+	checkout := servicestripe.CheckoutClient{CreateCustomer: func(p *stripe.CustomerParams) (*stripe.Customer, error) {
+		return &stripe.Customer{ID: session.Customer.ID, Metadata: p.Metadata}, nil
+	}, Create: func(p *stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error) {
+		if stripe.StringValue(p.Customer) != session.Customer.ID || p.CustomerEmail != nil {
+			t.Error("missing shared customer")
+		}
+		return session, nil
+	}, Retrieve: func(string, *stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error) { return session, nil }}
 	app.Env = &types.EnvConfig{InsiderStripeTaxCode: terms.TaxCode, InsiderAllowedReturnOrigins: "https://insider.btcpp.dev", InsiderFulfillmentEndpoint: "https://insider.btcpp.dev/api/internal/commerce/open-access", InsiderLifecycleEndpoint: "https://insider.btcpp.dev/api/internal/commerce/subscription-state", InsiderFulfillmentToken: "test-fulfillment", InsiderMerchantName: "Test merchant"}
 	checkoutRequest := insiderCheckoutRequest{BillingMode: "recurring", RequestID: "insider-event-checkout", PersonID: person, ProductCode: terms.ProductCode, PaymentProvider: "stripe", AmountCents: 2100, Currency: "USD", QuoteExpiresAt: time.Now().Add(10 * time.Minute), SuccessURL: terms.SuccessURL, CancelURL: terms.CancelURL}
 	for i := 0; i < 2; i++ {

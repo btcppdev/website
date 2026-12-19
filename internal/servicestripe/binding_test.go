@@ -9,15 +9,18 @@ import (
 
 func TestCompletedProductBinding(t *testing.T) {
 	for _, code := range []string{servicebilling.InsiderMonthlyProduct, servicebilling.InsiderAnnualProduct} {
-		for _, change := range []string{"valid", "current-tax-code", "product", "account", "quantity", "tax", "interval", "price", "incomplete", "mode", "pagination"} {
+		for _, change := range []string{"valid", "current-tax-code", "customer", "product", "account", "quantity", "tax", "interval", "price", "incomplete", "mode", "pagination"} {
 			t.Run(code+"/"+change, func(t *testing.T) {
 				in := insiderIntent(code)
+				in.Customer = CustomerRef{ID: "cus_test"}
 				_, price, _ := insiderInvoice(t, code)
 				s := &stripe.CheckoutSession{ID: "cs_test", Mode: "subscription", Status: "complete", ClientReferenceID: in.ID, Metadata: map[string]string{"product": code, "account_id": in.PersonID, "checkout_intent": in.ID}, Customer: &stripe.Customer{ID: "cus_test"}, Subscription: &stripe.Subscription{ID: "sub_test"}, LineItems: &stripe.LineItemList{Data: []*stripe.LineItem{{Quantity: 1, Price: price}}}}
 				switch change {
 				case "current-tax-code":
 					price.Product.TaxDetails = &stripe.ProductTaxDetails{TaxCode: price.Product.TaxCode.ID}
 					price.Product.TaxCode = nil
+				case "customer":
+					s.Customer.ID = "cus_other"
 				case "product":
 					s.Metadata["product"] = servicebilling.AlertsProduct
 				case "account":

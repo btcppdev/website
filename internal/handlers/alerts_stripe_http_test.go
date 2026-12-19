@@ -89,6 +89,17 @@ func TestAlertsStripeHTTPPostgres(t *testing.T) {
 			return
 		}
 
+		if r.Method == "POST" && r.URL.Path == "/v1/customers" {
+			if err := r.ParseForm(); err != nil {
+				t.Error(err)
+			}
+			request := r.Form.Get("metadata[customer_request]")
+			if request == "" || r.Header.Get("Idempotency-Key") != "btcpp-customer:"+request || r.Form.Get("metadata[account_id]") != people[0] || r.Form.Get("email") != people[0]+"@example.test" {
+				t.Error("wrong customer creation parameters")
+			}
+			json.NewEncoder(w).Encode(map[string]any{"object": "customer", "id": "cus_" + people[0], "metadata": map[string]string{"account_id": people[0], "customer_request": request}})
+			return
+		}
 		if r.Method == "POST" && r.URL.Path == "/v1/checkout/sessions" {
 			creates++
 			if err := r.ParseForm(); err != nil {
@@ -97,8 +108,12 @@ func TestAlertsStripeHTTPPostgres(t *testing.T) {
 			if r.Form.Get("line_items[0][quantity]") != "2" || r.Form.Get("line_items[0][price_data][unit_amount]") != "1200" || r.Form.Get("line_items[0][price_data][tax_behavior]") != "inclusive" || r.Header.Get("Idempotency-Key") == "" {
 				t.Error("incorrect Stripe request", r.Form)
 			}
+			if r.Form.Get("customer") != "cus_"+people[0] || r.Form.Has("customer_email") || r.Form.Get("customer_update[address]") != "auto" {
+				t.Error("missing shared customer or tax address")
+			}
+			checkSavedCardOptions(t, r.Form)
 			intent := r.Form.Get("client_reference_id")
-			session = map[string]any{"id": sessionID, "object": "checkout.session", "mode": "subscription", "status": "open", "livemode": false, "expires_at": time.Now().Add(time.Hour).Unix(), "client_reference_id": intent, "metadata": map[string]string{"account_id": people[0], "checkout_intent": intent, "product": "alerts.repository-slots"}, "url": "https://checkout.stripe.com/c/pay/" + sessionID}
+			session = map[string]any{"customer": "cus_" + people[0], "id": sessionID, "object": "checkout.session", "mode": "subscription", "status": "open", "livemode": false, "expires_at": time.Now().Add(time.Hour).Unix(), "client_reference_id": intent, "metadata": map[string]string{"account_id": people[0], "checkout_intent": intent, "product": "alerts.repository-slots"}, "url": "https://checkout.stripe.com/c/pay/" + sessionID}
 		} else if r.Method == "POST" && r.URL.Path == "/v1/checkout/sessions/"+sessionID+"/expire" {
 			expires++
 			if r.Header.Get("Idempotency-Key") == "" {
@@ -191,6 +206,9 @@ func TestAlertsStripeHTTPPostgres(t *testing.T) {
 	code, html, _ := call(path, nil)
 	if code != 200 {
 		t.Fatal(code, html)
+	}
+	if !strings.Contains(html, "Saving a card is optional") || !strings.Contains(html, "Insider Edition") {
+		t.Fatal("missing optional card saving explanation")
 	}
 	field := func(name string) string {
 		t.Helper()

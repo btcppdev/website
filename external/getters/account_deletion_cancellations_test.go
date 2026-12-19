@@ -2,6 +2,7 @@ package getters
 
 import (
 	"btcpp-web/internal/alertsstripe"
+	"btcpp-web/internal/servicebilling"
 	"btcpp-web/internal/servicestripe"
 	"context"
 	"encoding/json"
@@ -15,7 +16,7 @@ import (
 
 func TestDeletedAccountCancellationPostgres(t *testing.T) {
 	for _, product := range []string{"alerts.repository-slots", "insider.membership.monthly", "insider.membership.annual"} {
-		for _, scenario := range []string{"lost reply", "unbound", "wrong customer", "open checkout", "expired checkout", "completed checkout", "recover reference"} {
+		for _, scenario := range []string{"lost reply", "unbound", "wrong customer", "wrong checkout customer", "open checkout", "expired checkout", "completed checkout", "recover reference"} {
 			t.Run(product+"/"+scenario, func(t *testing.T) {
 				app := databaseSmokeContext(t)
 				ctx := context.Background()
@@ -34,16 +35,23 @@ func TestDeletedAccountCancellationPostgres(t *testing.T) {
 					interval = "year"
 				}
 				if product == "alerts.repository-slots" {
-					amount = 200
+					amount = servicebilling.AlertsAnnualSlotCents
+					interval = "year"
 					behavior = "inclusive"
-					b.TaxCode = "txcd_10103000"
+					b.TaxCode = servicebilling.AlertsStripeTaxCode
 					b.Quantity = 2
 				}
 				intent, _ := json.Marshal(servicestripe.CheckoutIntent{ID: id, PersonID: person, Email: "deleted@example.test", ProductCode: product, TaxCode: b.TaxCode, Quantity: b.Quantity, CreatedAt: time.Now(), ReturnOrigin: "https://insider.btcpp.dev", SuccessURL: "https://insider.btcpp.dev/account", CancelURL: "https://insider.btcpp.dev/account"})
 				if product == "alerts.repository-slots" {
-					intent, _ = json.Marshal(alertsstripe.Intent{ID: id, PersonID: person, Email: "deleted@example.test", PaidSlots: 2, CreatedAt: time.Now(), ReturnBaseURL: "https://btcpp.dev"})
+					intent, _ = json.Marshal(alertsstripe.Intent{ID: id, PersonID: person, Email: "deleted@example.test", PaidSlots: 2, UnitCents: amount, CreatedAt: time.Now(), ReturnBaseURL: "https://btcpp.dev"})
 				}
-				if _, err := app.DB.Exec(ctx, `INSERT INTO service_stripe_checkouts(id,product_code,person_id,request_key,intent) VALUES($1,$2,$3,$4,$5)`, id, product, person, "deletion-"+id, intent); err != nil {
+				// A customer snapshot survives deletion. Other scenarios exercise
+				// pre-migration checkouts that have no snapshot.
+				var expectedCustomer *string
+				if scenario == "recover reference" || scenario == "wrong checkout customer" {
+					expectedCustomer = &b.CustomerID
+				}
+				if _, err := app.DB.Exec(ctx, `INSERT INTO service_stripe_checkouts(id,product_code,person_id,request_key,intent,stripe_customer_id) VALUES($1,$2,$3,$4,$5,$6)`, id, product, person, "deletion-"+id, intent, expectedCustomer); err != nil {
 					t.Fatal(err)
 				}
 				raw, _ := json.Marshal(b)
@@ -55,7 +63,7 @@ func TestDeletedAccountCancellationPostgres(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if scenario == "open checkout" || scenario == "expired checkout" || scenario == "completed checkout" {
+				if scenario == "open checkout" || scenario == "expired checkout" || scenario == "completed checkout" || scenario == "wrong checkout customer" {
 					if _, err := app.DB.Exec(ctx, `UPDATE service_stripe_checkouts SET stripe_session_id=$2 WHERE id=$1`, id, "cs_"+id); err != nil {
 						t.Fatal(err)
 					}
@@ -93,6 +101,9 @@ func TestDeletedAccountCancellationPostgres(t *testing.T) {
 					session.Status = "expired"
 					session.Subscription = nil
 				}
+				if scenario == "wrong checkout customer" {
+					session.Customer = &stripe.Customer{ID: "cus_other"}
+				}
 				client.Retrieve = func(string, *stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error) { return session, nil }
 				expirations := 0
 				client.Expire = func(reference string, p *stripe.CheckoutSessionExpireParams) (*stripe.CheckoutSession, error) {
@@ -120,6 +131,12 @@ func TestDeletedAccountCancellationPostgres(t *testing.T) {
 				if scenario == "unbound" {
 					if state != "pending" || updates != 0 {
 						t.Fatal("missing lookup capability incorrectly completed", state, updates)
+					}
+					return
+				}
+				if scenario == "wrong checkout customer" {
+					if state != "review" || updates != 0 || expirations != 0 {
+						t.Fatal("mismatched checkout was not held for review", state, updates, expirations)
 					}
 					return
 				}

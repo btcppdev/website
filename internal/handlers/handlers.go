@@ -2154,6 +2154,9 @@ func Routes(app *config.AppContext) (http.Handler, error) {
 	r.HandleFunc("/dashboard/subscriptions", func(w http.ResponseWriter, r *http.Request) {
 		DashboardSubscriptions(w, r, app)
 	}).Methods("GET")
+	r.HandleFunc(paymentMethodsPath, func(w http.ResponseWriter, r *http.Request) {
+		DashboardPaymentMethods(w, r, app)
+	}).Methods("GET", "POST")
 	r.HandleFunc("/dashboard/insider", func(w http.ResponseWriter, r *http.Request) {
 		DashboardInsiderPreferences(w, r, app)
 	}).Methods("GET")
@@ -7490,7 +7493,7 @@ func StripeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 		}
 		if attemptID := checkout.Metadata["service-attempt-id"]; attemptID != "" {
 			payment, e := getters.GetServicePaymentContext(ctx, attemptID)
-			if e != nil || payment.OrderID != checkout.Metadata["service-order-id"] || payment.Quote.Provider != "stripe" || payment.Quote.TotalCents != checkout.AmountTotal {
+			if e != nil || !payment.Customer.Matches(&checkout.CheckoutSession) || payment.OrderID != checkout.Metadata["service-order-id"] || payment.Quote.Provider != "stripe" || payment.Quote.TotalCents != checkout.AmountTotal {
 				http.Error(w, "Invalid expired checkout", 400)
 				return
 			}
@@ -7553,7 +7556,7 @@ func StripeCallback(w http.ResponseWriter, r *http.Request, ctx *config.AppConte
 				return
 			}
 			paymentContext, err := getters.GetServicePaymentContext(ctx, attemptID)
-			if err != nil || strings.TrimSpace(checkout.Metadata["service-order-id"]) != paymentContext.OrderID ||
+			if err != nil || !paymentContext.Customer.Matches(&checkout.CheckoutSession) || strings.TrimSpace(checkout.Metadata["service-order-id"]) != paymentContext.OrderID ||
 				paymentContext.Quote.Provider != "stripe" || strings.ToUpper(string(checkout.Currency)) != "USD" ||
 				checkout.AmountTotal != paymentContext.Quote.TotalCents {
 				ctx.Err.Printf("Stripe Insider checkout %s does not match its service order: %v", checkout.ID, err)

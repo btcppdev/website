@@ -18,6 +18,7 @@ var ErrReconcile = errors.New("existing Stripe checkout must be reconciled")
 // CheckoutIntent is frozen trusted server output. ReturnOrigin must first be
 // authorized for the calling product; it is not a browser-supplied allowlist.
 type CheckoutIntent struct {
+	Customer                                  CustomerRef `json:"-"`
 	ID, PersonID, Email, ProductCode, TaxCode string
 	Quantity                                  int64
 	UnitCents                                 int64
@@ -28,11 +29,12 @@ type CheckoutIntent struct {
 	ContributionPublicationID string `json:",omitempty"`
 }
 type CheckoutClient struct {
-	List     func(*stripe.CheckoutSessionListParams) (*stripe.CheckoutSessionList, error)
-	Expire   func(string, *stripe.CheckoutSessionExpireParams) (*stripe.CheckoutSession, error)
-	Create   func(*stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error)
-	Retrieve func(string, *stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error)
-	Live     bool
+	CreateCustomer CreateCustomer
+	List           func(*stripe.CheckoutSessionListParams) (*stripe.CheckoutSessionList, error)
+	Expire         func(string, *stripe.CheckoutSessionExpireParams) (*stripe.CheckoutSession, error)
+	Create         func(*stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error)
+	Retrieve       func(string, *stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error)
+	Live           bool
 }
 
 func CheckoutParams(ctx context.Context, in CheckoutIntent, now time.Time) (*stripe.CheckoutSessionParams, error) {
@@ -85,7 +87,6 @@ func CheckoutParams(ctx context.Context, in CheckoutIntent, now time.Time) (*str
 	p := &stripe.CheckoutSessionParams{
 		Mode:                     stripe.String("subscription"),
 		ClientReferenceID:        stripe.String(in.ID),
-		CustomerEmail:            stripe.String(in.Email),
 		SuccessURL:               stripe.String(in.SuccessURL),
 		CancelURL:                stripe.String(in.CancelURL),
 		ExpiresAt:                stripe.Int64(in.CreatedAt.Add(2 * time.Hour).Unix()),
@@ -100,6 +101,9 @@ func CheckoutParams(ctx context.Context, in CheckoutIntent, now time.Time) (*str
 			Recurring:   &stripe.CheckoutSessionLineItemPriceDataRecurringParams{Interval: stripe.String(interval), IntervalCount: stripe.Int64(1)},
 			ProductData: &stripe.CheckoutSessionLineItemPriceDataProductDataParams{Name: stripe.String(plan.Name), TaxCode: stripe.String(in.TaxCode)},
 		}}},
+	}
+	if err := in.Customer.Apply(p, in.Email); err != nil {
+		return nil, err
 	}
 	p.Context = ctx
 	prefix := "service-checkout:"
@@ -117,6 +121,9 @@ func (c CheckoutClient) Open(ctx context.Context, in CheckoutIntent, reference s
 	// not prevent looking up a legitimately expired saved checkout.
 	if _, err := CheckoutParams(ctx, in, in.CreatedAt); err != nil {
 		return "", "", err
+	}
+	if in.Customer.ID != "" && in.Customer.Live != c.Live {
+		return "", "", ErrCheckout
 	}
 	var session *stripe.CheckoutSession
 	var err error
@@ -142,7 +149,7 @@ func (c CheckoutClient) Open(ctx context.Context, in CheckoutIntent, reference s
 	if err != nil {
 		return "", "", err
 	}
-	if session == nil || !strings.HasPrefix(session.ID, "cs_") || (reference != "" && session.ID != reference) || session.Mode != "subscription" || session.Livemode != c.Live || session.ClientReferenceID != in.ID || session.Metadata["account_id"] != in.PersonID || session.Metadata["checkout_intent"] != in.ID || session.Metadata["product"] != in.ProductCode {
+	if session == nil || !in.Customer.Matches(session) || !strings.HasPrefix(session.ID, "cs_") || (reference != "" && session.ID != reference) || session.Mode != "subscription" || session.Livemode != c.Live || session.ClientReferenceID != in.ID || session.Metadata["account_id"] != in.PersonID || session.Metadata["checkout_intent"] != in.ID || session.Metadata["product"] != in.ProductCode {
 		return "", "", ErrCheckout
 	}
 	// Preserve the authenticated session ID even when no longer payable, allowing

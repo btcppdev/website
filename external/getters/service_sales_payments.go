@@ -52,10 +52,10 @@ func ReconcileStoppedServicePaymentCheckouts(ctx context.Context, app *config.Ap
 func expireStoppedServicePaymentCheckout(ctx context.Context, app *config.AppContext, id string, client servicestripe.CheckoutClient) error {
 	var in servicestripe.PaymentCheckout
 	var createdAt, expiresAt time.Time
-	err := app.DB.QueryRow(ctx, `SELECT a.id::text,o.id::text,coalesce(a.provider_reference,''),o.total_cents,a.created_at,(r.quote_snapshot->>'expires_at')::timestamptz FROM service_payment_attempts a
+	err := app.DB.QueryRow(ctx, `SELECT a.id::text,o.id::text,coalesce(a.provider_reference,''),o.total_cents,a.created_at,(r.quote_snapshot->>'expires_at')::timestamptz,coalesce(a.stripe_customer_id,''),a.stripe_customer_live FROM service_payment_attempts a
  JOIN service_purchase_requests r ON r.id=a.purchase_id JOIN shop_orders o ON o.id=r.order_id
  JOIN service_sales_closures c ON c.service=split_part(r.quote_snapshot->>'product_code','.',1)
- WHERE a.id=$1 AND a.provider='stripe' AND a.settled_at IS NULL AND o.currency='USD' AND o.status='pending' AND r.quote_snapshot->>'provider'='stripe' AND o.total_cents=(r.quote_snapshot->>'total_cents')::bigint`, id).Scan(&in.AttemptID, &in.OrderID, &in.Reference, &in.TotalCents, &createdAt, &expiresAt)
+ WHERE a.id=$1 AND a.provider='stripe' AND a.settled_at IS NULL AND o.currency='USD' AND o.status='pending' AND r.quote_snapshot->>'provider'='stripe' AND o.total_cents=(r.quote_snapshot->>'total_cents')::bigint`, id).Scan(&in.AttemptID, &in.OrderID, &in.Reference, &in.TotalCents, &createdAt, &expiresAt, &in.Customer.ID, &in.Customer.Live)
 	if err != nil {
 		return err
 	}

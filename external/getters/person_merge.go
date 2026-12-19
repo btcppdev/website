@@ -157,6 +157,7 @@ var personMergeRelationshipSpecs = []mergeRelationshipSpec{
 	{Table: "person_badge_presentations", PersonColumn: "person_id", PrimaryKey: []string{"person_id", "badge_ref"}, DuplicateKey: []string{"badge_ref"}, Label: "badge display preferences"},
 	{Table: "judge_ballot_submissions", PersonColumn: "judge_person_id", PrimaryKey: []string{"judge_event_id", "judge_person_id"}, DuplicateKey: []string{"judge_event_id"}, Label: "judge ballot submission history"},
 	{Table: "person_pgp_keys", PersonColumn: "person_id", PrimaryKey: []string{"person_id", "fingerprint"}, DuplicateKey: []string{"fingerprint"}, Label: "public PGP keys"},
+	{Table: "service_stripe_customers", PersonColumn: "person_id", PrimaryKey: []string{"person_id", "live"}, Label: "Stripe customer associations", Immutable: true},
 	{Table: "service_stripe_checkouts", PersonColumn: "person_id", PrimaryKey: []string{"id"}, Label: "Stripe checkout records", Immutable: true},
 	{Table: "service_checkout_quotes", PersonColumn: "person_id", PrimaryKey: []string{"id"}, Label: "service checkout quotes", Immutable: true},
 	{Table: "service_sales_closures", PersonColumn: "actor_id", PrimaryKey: []string{"service"}, Label: "Service sales closure administrators", Immutable: true},

@@ -75,9 +75,9 @@ func TestAlertsStripeCheckoutPostgres(t *testing.T) {
 		t.Fatal("profile merge would reassign immutable checkout")
 	}
 	createCalls, getCalls := 0, 0
-	session := &stripe.CheckoutSession{ID: "cs_test_" + first.Intent.ID, Status: "open", Mode: "subscription", ExpiresAt: time.Now().Add(time.Hour).Unix(), ClientReferenceID: first.Intent.ID, Metadata: map[string]string{"product": "alerts.repository-slots", "account_id": person, "checkout_intent": first.Intent.ID}}
+	session := &stripe.CheckoutSession{Customer: &stripe.Customer{ID: "cus_" + person}, ID: "cs_test_" + first.Intent.ID, Status: "open", Mode: "subscription", ExpiresAt: time.Now().Add(time.Hour).Unix(), ClientReferenceID: first.Intent.ID, Metadata: map[string]string{"product": "alerts.repository-slots", "account_id": person, "checkout_intent": first.Intent.ID}}
 	session.URL = "https://checkout.stripe.com/c/pay/" + session.ID
-	client := alertsstripe.Client{Create: func(p *stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error) {
+	client := alertsstripe.Client{CreateCustomer: testStripeCustomer, Create: func(p *stripe.CheckoutSessionParams) (*stripe.CheckoutSession, error) {
 		createCalls++
 		if *p.IdempotencyKey != "alerts-checkout:"+first.Intent.ID {
 			t.Fatal("missing durable idempotency key")

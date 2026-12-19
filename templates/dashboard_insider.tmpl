@@ -12,7 +12,7 @@
     <header class="profile-edit-hero account-settings-hero">
       <div class="account-settings-hero__copy">
         <h1>Your Insider <span>status.</span></h1>
-        <p>This is a private, read-only status mirrored from Insider Edition. Manage billing, purchases, newsletters, pauses, and delivery cadence on Insider.</p>
+        <p>Manage your payment methods here and your membership and newsletter preferences on Insider Edition.</p>
       </div>
       <dl class="account-settings-hero__facts" aria-label="Insider status summary">
         <div><dt>Access tier</dt><dd>{{ if .Projection }}{{ .Projection.SubscriberTier }}{{ else }}none{{ end }}</dd></div>
@@ -23,8 +23,8 @@
     <section class="profile-edit-section is-open">
       <div class="profile-edit-section__index">ACL</div>
       <div class="profile-edit-section__body">
-        <div class="profile-edit-section__head"><div><h2>Insider owns the details</h2></div></div>
-        <p>Bitcoin++ knows only whether your current Insider tier is <strong>none</strong>, <strong>free</strong>, or <strong>paid</strong>, plus a coarse subscribed/not-subscribed email status. It does not manage your payment method, purchases, newsletter selections, or notification schedule.</p>
+        <div class="profile-edit-section__head"><div><h2>Membership and billing</h2></div></div>
+        <p><a href="/dashboard/payment-methods?from=beta">Payment methods and unpaid invoices →</a></p>
         <p><a href="{{ .ManageURL }}">Manage Insider membership and delivery →</a></p>
       </div>
     </section>

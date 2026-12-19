@@ -38,7 +38,7 @@ func (c CheckoutClient) resolveCheckout(ctx context.Context, in CheckoutIntent, 
 		return nil, err
 	}
 	valid := func(s *stripe.CheckoutSession) bool {
-		return s != nil && s.ID == reference && s.Mode == "subscription" && s.Livemode == c.Live && s.ClientReferenceID == in.ID && s.Metadata["account_id"] == in.PersonID && s.Metadata["checkout_intent"] == in.ID && s.Metadata["product"] == in.ProductCode
+		return s != nil && in.Customer.Matches(s) && s.ID == reference && s.Mode == "subscription" && s.Livemode == c.Live && s.ClientReferenceID == in.ID && s.Metadata["account_id"] == in.PersonID && s.Metadata["checkout_intent"] == in.ID && s.Metadata["product"] == in.ProductCode
 	}
 	if !valid(s) {
 		return nil, ErrCheckout

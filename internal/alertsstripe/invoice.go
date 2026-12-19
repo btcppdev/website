@@ -21,6 +21,9 @@ type Binding struct {
 
 type PaidPeriod = servicestripe.PaidPeriod
 
+// ServiceBinding normalizes the current Alerts quantity for shared billing.
+func (b Binding) ServiceBinding() servicestripe.Binding { return serviceBinding(b) }
+
 func serviceBinding(b Binding) servicestripe.Binding {
 	return servicestripe.Binding{IntentID: b.IntentID, PersonID: b.PersonID, SubscriptionID: b.SubscriptionID, CustomerID: b.CustomerID, PriceID: b.PriceID, ProductID: b.ProductID, Quantity: b.PaidSlots, Live: b.Live, ProductCode: b.Product(), TaxCode: servicebilling.AlertsStripeTaxCode}
 }

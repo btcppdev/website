@@ -9,19 +9,22 @@ import (
 	"btcpp-web/internal/config"
 	"btcpp-web/internal/expedition"
 	"btcpp-web/internal/seasonpass"
+	"btcpp-web/internal/servicestripe"
 	"github.com/jackc/pgx/v5"
 )
 
 var ErrServicePayment = errors.New("service payment does not match its purchase")
 
 type ServicePaymentAttempt struct {
-	ProductCode   string
-	BuyerEmail    string
-	OrderPublicID string
-	ID            string
-	Provider      string
-	Reference     string
-	TotalCents    int64
+	Customer          servicestripe.CustomerRef `json:"-"`
+	useStripeCustomer bool
+	ProductCode       string
+	BuyerEmail        string
+	OrderPublicID     string
+	ID                string
+	Provider          string
+	Reference         string
+	TotalCents        int64
 	// False means lookup/reconciliation only; do not create a provider charge.
 	CanCreateCharge bool
 }
@@ -30,6 +33,7 @@ type ServicePaymentAttempt struct {
 // with a provider attempt. It is loaded only after the provider adapter has
 // authenticated or fetched settlement evidence.
 type ServicePaymentContext struct {
+	Customer   servicestripe.CustomerRef `json:"-"`
 	AttemptID  string
 	PurchaseID string
 	OrderID    string
@@ -44,12 +48,12 @@ func GetServicePaymentContext(app *config.AppContext, attemptID string) (*Servic
 	var result ServicePaymentContext
 	var raw []byte
 	err := app.DB.QueryRow(app.DatabaseContext(), `SELECT a.id::text,r.id::text,o.id::text,o.public_id,
-		r.person_id::text,o.buyer_email::text,r.quote_snapshot
+		r.person_id::text,o.buyer_email::text,r.quote_snapshot,coalesce(a.stripe_customer_id,''),a.stripe_customer_live
 		FROM service_payment_attempts a
 		JOIN service_purchase_requests r ON r.id=a.purchase_id
 		JOIN shop_orders o ON o.id=r.order_id
 		WHERE a.id=$1`, strings.TrimSpace(attemptID)).Scan(&result.AttemptID, &result.PurchaseID,
-		&result.OrderID, &result.PublicID, &result.PersonID, &result.BuyerEmail, &raw)
+		&result.OrderID, &result.PublicID, &result.PersonID, &result.BuyerEmail, &raw, &result.Customer.ID, &result.Customer.Live)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrServicePayment
 	}
@@ -166,12 +170,13 @@ func BeginServicePayment(app *config.AppContext, personID, orderID string) (*Ser
 			return nil, ErrServicePayment
 		}
 	}
-	err = tx.QueryRow(ctx, `SELECT id::text,provider,coalesce(provider_reference,'') FROM service_payment_attempts WHERE purchase_id=$1`, purchaseID).Scan(&attempt.ID, &attempt.Provider, &attempt.Reference)
+	err = tx.QueryRow(ctx, `SELECT id::text,provider,coalesce(provider_reference,''),use_stripe_customer,coalesce(stripe_customer_id,''),stripe_customer_live FROM service_payment_attempts WHERE purchase_id=$1`, purchaseID).Scan(&attempt.ID, &attempt.Provider, &attempt.Reference, &attempt.useStripeCustomer, &attempt.Customer.ID, &attempt.Customer.Live)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if status != "pending" || !quote.ExpiresAt.After(time.Now()) {
 			return nil, ErrServicePayment
 		}
-		err = tx.QueryRow(ctx, `INSERT INTO service_payment_attempts(purchase_id,provider) VALUES($1,$2) RETURNING id::text,provider`, purchaseID, quote.Provider).Scan(&attempt.ID, &attempt.Provider)
+		attempt.useStripeCustomer = quote.Provider == "stripe" && strings.HasPrefix(quote.ProductCode, "insider.")
+		err = tx.QueryRow(ctx, `INSERT INTO service_payment_attempts(purchase_id,provider,use_stripe_customer) VALUES($1,$2,$3) RETURNING id::text,provider`, purchaseID, quote.Provider, attempt.useStripeCustomer).Scan(&attempt.ID, &attempt.Provider)
 	}
 	if err != nil {
 		return nil, err

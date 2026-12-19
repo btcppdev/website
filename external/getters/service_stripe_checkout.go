@@ -19,6 +19,7 @@ type ServiceStripeCheckout struct {
 	Intent    servicestripe.CheckoutIntent
 	Reference string
 	Closed    bool
+	started   bool
 }
 
 // ReserveServiceStripeCheckout freezes server-authorized Insider checkout terms.
@@ -100,7 +101,9 @@ func ServiceStripeCheckoutForPerson(app *config.AppContext, person, id, product 
 	}
 	out := &ServiceStripeCheckout{}
 	var raw []byte
-	err := app.DB.QueryRow(app.DatabaseContext(), `SELECT intent,coalesce(stripe_session_id,''),closed_at IS NOT NULL FROM service_stripe_checkouts WHERE person_id=$1 AND id=$2 AND product_code=$3`, person, id, product).Scan(&raw, &out.Reference, &out.Closed)
+	err := app.DB.QueryRow(app.DatabaseContext(), `SELECT intent,coalesce(stripe_session_id,''),closed_at IS NOT NULL,
+ provider_started_at IS NOT NULL, coalesce(stripe_customer_id,''),stripe_customer_live
+ FROM service_stripe_checkouts WHERE person_id=$1 AND id=$2 AND product_code=$3`, person, id, product).Scan(&raw, &out.Reference, &out.Closed, &out.started, &out.Intent.Customer.ID, &out.Intent.Customer.Live)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +127,13 @@ func OpenServiceStripeCheckout(ctx context.Context, app *config.AppContext, pers
 	if stored.Closed {
 		return "", ErrServiceStripeCheckoutConflict
 	}
-	if err := markServiceStripeCheckoutStarted(ctx, app, person, id, product); err != nil {
+	if !stored.started && stored.Reference == "" {
+		stored.Intent.Customer, err = resolveStripeCustomer(ctx, app, person, client.Live, client.CreateCustomer)
+		if err != nil {
+			return "", err
+		}
+	}
+	if err := markServiceStripeCheckoutStarted(ctx, app, person, id, product, stored.Intent.Customer); err != nil {
 		return "", err
 	}
 	reference, destination, providerErr := client.Open(ctx, stored.Intent, stored.Reference, time.Now().UTC())

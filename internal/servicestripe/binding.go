@@ -25,7 +25,7 @@ func (c CheckoutClient) CompletedBinding(ctx context.Context, in CheckoutIntent,
 	if err != nil {
 		return nil, err
 	}
-	if s == nil || s.ID != reference || s.Mode != "subscription" || s.Status != "complete" || s.Livemode != c.Live || s.ClientReferenceID != in.ID || s.Metadata["checkout_intent"] != in.ID || s.Metadata["account_id"] != in.PersonID || s.Metadata["product"] != in.ProductCode || s.Subscription == nil || s.Customer == nil || s.LineItems == nil || s.LineItems.HasMore || len(s.LineItems.Data) != 1 {
+	if s == nil || !in.Customer.Matches(s) || s.ID != reference || s.Mode != "subscription" || s.Status != "complete" || s.Livemode != c.Live || s.ClientReferenceID != in.ID || s.Metadata["checkout_intent"] != in.ID || s.Metadata["account_id"] != in.PersonID || s.Metadata["product"] != in.ProductCode || s.Subscription == nil || s.Customer == nil || s.LineItems == nil || s.LineItems.HasMore || len(s.LineItems.Data) != 1 {
 		return nil, ErrCheckout
 	}
 	line := s.LineItems.Data[0]

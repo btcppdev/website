@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Payment methods · bitcoin++</title>
+  {{ block "header" . }}{{ end }}
+  <link rel="stylesheet" href="/static/css/payment-methods.css">
+</head>
+<body class="btcpp-profile-edit-page account-settings-page">
+  {{ block "mainnav" . }}{{ end }}
+  {{ template "dashboard_tabs" (dict "Active" "billing" "ShowHackathons" .HasHackathonProjects "ShowSponsors" .ShowSponsors "ShowAdmin" .IsGlobalAdmin "PendingOrgInviteCount" .PendingOrgInviteCount) }}
+  <main class="profile-edit-shell person-emails-page payment-methods">
+    <header class="profile-edit-hero account-settings-hero">
+      <div class="account-settings-hero__copy">
+        <h1>Payment <span>methods.</span></h1>
+        <p>{{ .Email }}</p>
+      </div>
+      {{ if .BackURL }}<a href="{{ .BackURL }}">← {{ .BackLabel }}</a>{{ end }}
+    </header>
+    {{ template "billing_tabs" (dict "Active" "methods" "ShowServices" .IsGlobalAdmin) }}
+
+    {{ if .Problem }}<p role="alert" class="profile-edit-flash person-emails-error">{{ .Problem }} <a href="{{ .Path }}">Reload payment methods</a></p>{{ end }}
+    {{ if .Notice }}<p role="status" class="profile-edit-flash">{{ .Notice }}</p>{{ end }}
+    {{ with .Methods }}
+      {{ if .Renewals }}
+      <section class="profile-edit-section is-open" aria-labelledby="renewals">
+        <div class="profile-edit-section__index">01</div>
+        <div class="profile-edit-section__body">
+          <div class="profile-edit-section__head"><div><h2 id="renewals">Subscription payments</h2></div></div>
+          {{ range .Renewals }}
+          <article class="pm-row">
+            <div class="pm-row__info">
+              <h3>{{ .Name }}</h3>
+              <p>{{ .Status }} · {{ .Current }}</p>
+              {{ if .Due }}
+              <form action="{{ $.Path }}" method="post">
+                {{ template "payment_action_fields" $ }}
+                <input type="hidden" name="renewal" value="{{ .Key }}">
+                <button type="submit" name="action" value="pay">Review {{ .Due }} due on Stripe →</button>
+              </form>
+              <p>Complete payment or verify with your bank on Stripe. Changing the renewal card alone won’t settle this invoice.</p>
+              {{ else if eq .Status "Payment needed" }}<p>Check your billing email or contact support for help with this payment.</p>{{ end }}
+            </div>
+            {{ if .Options }}
+            <details>
+              <summary>Change renewal card</summary>
+              <form action="{{ $.Path }}" method="post">
+                {{ template "payment_action_fields" $ }}
+                <input type="hidden" name="renewal" value="{{ .Key }}">
+                <label>New card for {{ .Name }}
+                  <select name="card" required>
+                    <option value="">Choose a saved card</option>
+                    {{ range .Options }}<option value="{{ .Key }}">{{ .Brand }} •••• {{ .Last4 }} · {{ .Expiry }}</option>{{ end }}
+                  </select>
+                </label>
+                <p>This changes future payments for {{ .Name }} only. Other subscriptions keep their cards.</p>
+                <button type="submit" name="action" value="assign">Use for {{ .Name }}</button>
+              </form>
+            </details>
+            {{ else if eq .Status "Cancellation scheduled" }}<span>Renewal ending</span>
+            {{ else if .ChangePending }}<span>Subscription change pending</span>
+            {{ else }}<a href="#add-card">Add a replacement card ↓</a>{{ end }}
+          </article>
+          {{ end }}
+        </div>
+      </section>
+      {{ end }}
+
+      <section class="profile-edit-section is-open" aria-labelledby="cards">
+        <div class="profile-edit-section__index">{{ if .Renewals }}02{{ else }}01{{ end }}</div>
+        <div class="profile-edit-section__body">
+          <div class="profile-edit-section__head"><div><h2 id="cards">Your cards</h2></div></div>
+          {{ range .Cards }}
+          <article class="pm-row">
+            <div class="pm-card">
+              <div aria-hidden="true" class="pm-card__icon"></div>
+              <div><h3>{{ .Brand }} •••• {{ .Last4 }}</h3>
+                <p>{{ if .Expired }}<strong>Expired</strong>{{ else }}Expires{{ end }} {{ .Expiry }}</p></div>
+            </div>
+            <div class="pm-row__info">
+              <p>{{ if .Reusable }}Saved for checkout{{ else }}Renewals only{{ end }}{{ if .InvoiceDefault }} · Invoice default{{ end }}</p>
+              {{ if .UsedBy }}<p>Used by {{ range $i, $name := .UsedBy }}{{ if $i }} and {{ end }}{{ $name }}{{ end }}</p>{{ end }}
+            </div>
+            {{ if .UsedBy }}<span>In use</span>{{ else }}
+            <details>
+              <summary>Remove</summary>
+              <form action="{{ $.Path }}" method="post">
+                {{ template "payment_action_fields" $ }}
+                <input type="hidden" name="card" value="{{ .Key }}">
+                <input type="hidden" name="action" value="remove">
+                <p>Remove {{ .Brand }} ending in {{ .Last4 }}? You’ll need to enter it again to use it later.</p>
+                <button type="submit" name="confirm" value="yes" class="pm-remove">Remove card</button>
+              </form>
+            </details>
+            {{ end }}
+          </article>
+          {{ else }}
+          <div class="pm-row"><div><h3>No cards yet</h3><p>You can save one here or during checkout.</p></div></div>
+          {{ end }}
+          <form id="add-card" class="pm-add" action="{{ $.Path }}" method="post">
+            {{ template "payment_action_fields" $ }}
+            <h3>Add a card</h3>
+            <p>Stripe stores your card details. Adding a card is free. To replace a card, add the new one, update each subscription that uses the old one, then remove the old card.</p>
+            <label><input type="checkbox" name="consent" value="yes" required>
+              <span>Save this card for future bitcoin++ purchases. I’ll confirm each purchase and choose which subscriptions can use it for renewals.</span>
+            </label>
+            <button type="submit" name="action" value="add">Add card with Stripe →</button>
+          </form>
+        </div>
+      </section>
+    {{ end }}
+  </main>
+  {{ block "footer" . }}{{ end }}
+</body>
+</html>
+{{ define "payment_action_fields" }}
+<input type="hidden" name="csrf" value="{{ .CSRF }}">
+<input type="hidden" name="request" value="{{ .Request }}">
+{{ end }}

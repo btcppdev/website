@@ -23,8 +23,7 @@ type InsiderPreferencesPage struct {
 }
 
 // DashboardInsiderPreferences exposes only Insider's coarse, read-only account
-// projection. Billing, purchases, grants, newsletter consent, pauses, and
-// delivery cadence remain owned and managed by the Insider application.
+// projection. Card management lives on the shared payment methods page.
 func DashboardInsiderPreferences(w http.ResponseWriter, r *http.Request, ctx *config.AppContext) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	if !insiderVisible(ctx) {

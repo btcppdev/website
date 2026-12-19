@@ -52,19 +52,19 @@ func TestStoppedUnsubmittedCheckoutPostgres(t *testing.T) {
 				if closed, err := closeUnsubmittedStoppedServiceCheckout(ctx, app, person, id, product); err != nil || closed {
 					t.Fatal("active reservation closed", closed, err)
 				}
-				if err := markServiceStripeCheckoutStarted(ctx, app, uuid.NewString(), id, product); !errors.Is(err, ErrServiceStripeCheckoutConflict) {
+				if err := markServiceStripeCheckoutStarted(ctx, app, uuid.NewString(), id, product, servicestripe.CustomerRef{}); !errors.Is(err, ErrServiceStripeCheckoutConflict) {
 					t.Fatal("foreign claim", err)
 				}
 				switch mode {
 				case "submitted":
-					if err := markServiceStripeCheckoutStarted(ctx, app, person, id, product); err != nil {
+					if err := markServiceStripeCheckoutStarted(ctx, app, person, id, product, servicestripe.CustomerRef{}); err != nil {
 						t.Fatal(err)
 					}
 					var before, after time.Time
 					if err := app.DB.QueryRow(ctx, `SELECT provider_started_at FROM service_stripe_checkouts WHERE id=$1`, id).Scan(&before); err != nil {
 						t.Fatal(err)
 					}
-					if err := markServiceStripeCheckoutStarted(ctx, app, person, id, product); err != nil {
+					if err := markServiceStripeCheckoutStarted(ctx, app, person, id, product, servicestripe.CustomerRef{}); err != nil {
 						t.Fatal(err)
 					}
 					if err := app.DB.QueryRow(ctx, `SELECT provider_started_at FROM service_stripe_checkouts WHERE id=$1`, id).Scan(&after); err != nil || !before.Equal(after) {
@@ -91,7 +91,9 @@ func TestStoppedUnsubmittedCheckoutPostgres(t *testing.T) {
 				var claimResult chan error
 				if mode == "race" {
 					claimResult = make(chan error, 1)
-					go func() { claimResult <- markServiceStripeCheckoutStarted(ctx, app, person, id, product) }()
+					go func() {
+						claimResult <- markServiceStripeCheckoutStarted(ctx, app, person, id, product, servicestripe.CustomerRef{})
+					}()
 				}
 				if err := StopServiceSales(ctx, app, person, service, "Closure fixture"); err != nil {
 					t.Fatal(err)
@@ -106,7 +108,7 @@ func TestStoppedUnsubmittedCheckoutPostgres(t *testing.T) {
 						t.Fatal("submission/closure race", claimErr)
 					}
 				}
-				if err := markServiceStripeCheckoutStarted(ctx, app, person, id, product); !errors.Is(err, ErrServiceSalesClosed) {
+				if err := markServiceStripeCheckoutStarted(ctx, app, person, id, product, servicestripe.CustomerRef{}); !errors.Is(err, ErrServiceSalesClosed) {
 					t.Fatal("submission after closure", err)
 				}
 				closed, err := closeUnsubmittedStoppedServiceCheckout(ctx, app, person, id, product)

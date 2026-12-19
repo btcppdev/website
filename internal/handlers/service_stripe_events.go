@@ -15,6 +15,8 @@ import (
 	"strings"
 )
 
+const stripeCustomerReviewMessage = "We need to verify your billing profile before you can pay. Please contact bitcoin++ support."
+
 type serviceStripeReference struct{ Product, Intent, Session, Invoice string }
 
 // Only called after StripeCallback verifies the event signature. The webhook

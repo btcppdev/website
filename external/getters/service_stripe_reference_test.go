@@ -31,7 +31,7 @@ func TestServiceLostCheckoutReferencePostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := markServiceStripeCheckoutStarted(ctx, app, person, stored.Intent.ID, product); err != nil {
+	if err := markServiceStripeCheckoutStarted(ctx, app, person, stored.Intent.ID, product, servicestripe.CustomerRef{}); err != nil {
 		t.Fatal(err)
 	}
 	calls := 0

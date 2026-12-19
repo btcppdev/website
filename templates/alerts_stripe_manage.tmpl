@@ -28,5 +28,6 @@
 <p>Cancellation stops future renewals. Your paid allowance continues through the current period, with no refund for that period.</p>
 <input type="hidden" name="checkout" value="{{ .Checkout }}"><input type="hidden" name="csrf" value="{{ .CSRF }}"><input type="hidden" name="key" value="{{ .Key }}"><input type="hidden" name="revision" value="{{ .Revision }}"><input type="hidden" name="periodEnd" value="{{ .PeriodEnd }}">
 <button type="submit" class="service-primary">Cancel future renewals</button></form>{{ end }}
+<p><a href="/dashboard/payment-methods?from=alerts">Payment methods and unpaid invoices →</a></p>
 <p><a href="/dashboard/subscriptions">Back to subscriptions</a> · <a href="https://alerts.btcpp.dev/alerts">My alerts</a></p>
 </section><aside class="service-summary" aria-label="Order summary"><img src="/static/img/alerts-checkout.svg" alt="" width="640" height="360"><div class="service-summary__body"><h2><span class="service-wordmark">bitcoin++</span> Alerts</h2><dl>{{ if .Fifty }}<div><dt>Total project limit</dt><dd>50</dd></div><div><dt>Annual payment</dt><dd>$180.00 ($15/mo)</dd></div>{{ else }}<div><dt>Paid project allowance</dt><dd>{{ .PaidSlots }}</dd></div><div><dt>Free projects</dt><dd>3 included</dd></div>{{ end }}{{ if .Period }}<div><dt>Current period ends</dt><dd>{{ .Period }}</dd></div>{{ end }}</dl></div></aside></main></body></html>

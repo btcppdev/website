@@ -4,5 +4,6 @@
 {{ if .ShowServices }}
 <a class="dashboard-tab{{ if eq .Active "subscriptions" }} is-active{{ end }}" href="/dashboard/subscriptions"{{ if eq .Active "subscriptions" }} aria-current="page"{{ end }}>Subscriptions</a>
 {{ end }}
+<a class="dashboard-tab{{ if eq .Active "methods" }} is-active{{ end }}" href="/dashboard/payment-methods"{{ if eq .Active "methods" }} aria-current="page"{{ end }}>Payment methods</a>
 </nav>
 {{ end }}

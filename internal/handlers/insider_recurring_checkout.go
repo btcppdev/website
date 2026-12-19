@@ -44,6 +44,10 @@ func serveInsiderRecurringCheckout(w http.ResponseWriter, r *http.Request, app *
 		return
 	}
 	checkoutURL, err := getters.OpenServiceStripeCheckout(r.Context(), app, request.PersonID, reserved.Intent.ID, terms.ProductCode, client)
+	if errors.Is(err, getters.ErrStripeCustomerReview) {
+		writeInsiderServiceError(w, http.StatusConflict, stripeCustomerReviewMessage)
+		return
+	}
 	if err != nil {
 		writeInsiderServiceError(w, 502, "The saved checkout needs retry or reconciliation.")
 		return
