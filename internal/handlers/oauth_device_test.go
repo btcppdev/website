@@ -152,14 +152,14 @@ func TestOAuthDevicePostgres(t *testing.T) {
 		w := request("/device?user_code="+d.Code, nil, true)
 		html := w.Body.String()
 		parts := regexp.MustCompile(`name="csrf" value="([^"]+)"`).FindStringSubmatch(html)
-		if w.Code != 200 || len(parts) != 2 || !strings.Contains(html, d.Code) || !strings.Contains(html, "Notedita") || strings.Contains(html, d.Secret) || !strings.Contains(html, "Read Insider drafts") || !strings.Contains(html, "Decline") {
+		if w.Code != 200 || len(parts) != 2 || !strings.Contains(html, d.Code) || !strings.Contains(html, "Insider Edits") || strings.Contains(html, d.Secret) || !strings.Contains(html, "Read Insider drafts") || !strings.Contains(html, "Decline") {
 			t.Fatalf("unexpected confirmation page (HTTP %d)", w.Code)
 		}
 		return url.Values{"csrf": {parts[1]}, "user_code": {d.Code}, "decision": {decision}, "matched": {"yes"}}
 	}
 	d := begin()
 	// Only registered, explicitly enabled clients may start a grant. A
-	// different enabled client still cannot redeem Notedita's device code.
+	// different enabled client still cannot redeem the Insider Edits device code.
 	otherID, _, _, err := auth.GenerateOAuthClientCredentials(false)
 	if err != nil {
 		t.Fatal(err)
