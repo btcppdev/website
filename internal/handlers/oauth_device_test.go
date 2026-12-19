@@ -50,6 +50,15 @@ func TestOAuthDevicePostgres(t *testing.T) {
 	if os.Getenv("BTCPP_POSTGRES_SMOKE") != "1" || os.Getenv("DATABASE_URL") == "" {
 		t.Skip("requires isolated migrated database")
 	}
+	t.Run("InsiderEdits", func(t *testing.T) {
+		testOAuthDeviceClient(t, "btcpp_insider_edits", "dev.btcpp.insideredits://oauth/callback")
+	})
+	t.Run("Legacy", func(t *testing.T) {
+		testOAuthDeviceClient(t, "btcpp_notedita", "dev.btcpp.notedita://oauth/callback")
+	})
+}
+
+func testOAuthDeviceClient(t *testing.T, client, redirect string) {
 	db := context.Background()
 	pool, err := pgxpool.New(db, os.Getenv("DATABASE_URL"))
 	if err != nil {
@@ -78,7 +87,13 @@ func TestOAuthDevicePostgres(t *testing.T) {
 	}
 	app.Session.Put(session, auth.SessionPersonIDKey, person)
 	app.Session.Put(session, auth.SessionVersionKey, version)
-	const client = "btcpp_notedita"
+	registered, err := getters.GetOAuthClient(app, client)
+	if err != nil || registered == nil {
+		t.Fatalf("load client %s: %v", client, err)
+	}
+	if registered.TokenEndpointAuthMethod != "none" || len(registered.RedirectURIs) != 1 || registered.RedirectURIs[0] != redirect {
+		t.Fatalf("unexpected public client registration for %s", client)
+	}
 	const scopes = "insider:read insider:review insider:write offline_access"
 	request := func(path string, form url.Values, signedIn bool) *httptest.ResponseRecorder {
 		method := "GET"
@@ -247,10 +262,6 @@ func TestOAuthDevicePostgres(t *testing.T) {
 	pending := begin()
 	if w := request("/device", confirm(pending, "allow"), true); w.Code != 200 {
 		t.Fatal("second approval failed", w.Code)
-	}
-	registered, err := getters.GetOAuthClient(app, client)
-	if err != nil || registered == nil {
-		t.Fatal(err)
 	}
 	if err := getters.RevokePersonOAuthConsent(app, person, registered.ID); err != nil {
 		t.Fatal(err)
