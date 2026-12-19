@@ -19,10 +19,12 @@ Public endpoints such as `/api/v1/conferences`, `/api/v1/people`, and
 `/api/v1/recordings` do not require a token. List endpoints accept `limit` and
 the opaque `cursor` returned as `meta.next_cursor`.
 
-## Device authorization for Notedita
+## Device authorization for Insider Edits
 
 Migration `202_oauth_device_grants.sql` registers the public client
 `btcpp_notedita` and opts it into the [OAuth device authorization grant](https://www.rfc-editor.org/rfc/rfc8628.html).
+Migration `204_insider_edits_name.sql` updates its display name to
+`Insider Edits`. The client ID, redirect URI and existing grants stay the same.
 Other clients have device sign-in disabled by default. No client secret is
 distributed to the app. Discovery publishes `device_authorization_endpoint`
 at `/.well-known/oauth-authorization-server`.
@@ -30,7 +32,7 @@ at `/.well-known/oauth-authorization-server`.
 1. The device posts a URL-encoded form to `/oauth/device_authorization`
    with `client_id=btcpp_notedita` and
    `scope=insider:read insider:review insider:write offline_access`.
-   Migration `203_notedita_draft_writing.sql` lets Notedita request draft
+   Migration `203_notedita_draft_writing.sql` lets Insider Edits request draft
    writing. Existing devices need fresh approval to add that scope.
    Review-only clients can omit `insider:write`.
 2. Display the returned `user_code` and `verification_uri`. The optional
