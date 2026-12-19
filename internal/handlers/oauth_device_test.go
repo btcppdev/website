@@ -79,7 +79,7 @@ func TestOAuthDevicePostgres(t *testing.T) {
 	app.Session.Put(session, auth.SessionPersonIDKey, person)
 	app.Session.Put(session, auth.SessionVersionKey, version)
 	const client = "btcpp_notedita"
-	const scopes = "insider:read insider:review offline_access"
+	const scopes = "insider:read insider:review insider:write offline_access"
 	request := func(path string, form url.Values, signedIn bool) *httptest.ResponseRecorder {
 		method := "GET"
 		if form != nil {
@@ -110,7 +110,7 @@ func TestOAuthDevicePostgres(t *testing.T) {
 		}
 	}
 	const start = "/oauth/device_authorization"
-	expectError(request(start, url.Values{"client_id": {client}, "scope": {"insider:write"}}, false), "invalid_scope")
+	expectError(request(start, url.Values{"client_id": {client}, "scope": {"insider:schedule"}}, false), "invalid_scope")
 	expectError(request(start, url.Values{"client_id": {"unknown"}, "scope": {scopes}}, false), "invalid_client")
 	type device struct {
 		Secret   string `json:"device_code"`
@@ -229,7 +229,7 @@ func TestOAuthDevicePostgres(t *testing.T) {
 	}
 	rotated := request("/oauth/token", url.Values{"grant_type": {"refresh_token"}, "client_id": {client}, "refresh_token": {tokens.Refresh}}, false)
 	old := tokens.Refresh
-	if rotated.Code != 200 || json.Unmarshal(rotated.Body.Bytes(), &tokens) != nil || tokens.Refresh == old {
+	if rotated.Code != 200 || json.Unmarshal(rotated.Body.Bytes(), &tokens) != nil || tokens.Refresh == old || tokens.Scope != scopes {
 		t.Fatal("device session did not rotate")
 	}
 	deny := confirm(other, "deny")

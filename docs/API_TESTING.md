@@ -29,7 +29,10 @@ at `/.well-known/oauth-authorization-server`.
 
 1. The device posts a URL-encoded form to `/oauth/device_authorization`
    with `client_id=btcpp_notedita` and
-   `scope=insider:read insider:review offline_access`.
+   `scope=insider:read insider:review insider:write offline_access`.
+   Migration `203_notedita_draft_writing.sql` lets Notedita request draft
+   writing. Existing devices need fresh approval to add that scope.
+   Review-only clients can omit `insider:write`.
 2. Display the returned `user_code` and `verification_uri`. The optional
    `verification_qr_png` is a base64 PNG of `verification_uri_complete`.
    Keep the private `device_code` in memory and out of URLs, logs and QR codes.
