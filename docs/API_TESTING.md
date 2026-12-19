@@ -21,19 +21,19 @@ the opaque `cursor` returned as `meta.next_cursor`.
 
 ## Device authorization for Insider Edits
 
-Migration `202_oauth_device_grants.sql` registers the public client
-`btcpp_notedita` and opts it into the [OAuth device authorization grant](https://www.rfc-editor.org/rfc/rfc8628.html).
-Migration `204_insider_edits_name.sql` updates its display name to
-`Insider Edits`. The client ID, redirect URI and existing grants stay the same.
+Migration `205_insider_edits_client.sql` registers `btcpp_insider_edits` for the
+[OAuth device authorization grant](https://www.rfc-editor.org/rfc/rfc8628.html).
+Its browser redirect URI is `dev.btcpp.insideredits://oauth/callback`.
+Earlier installations keep using `btcpp_notedita` with their original redirect
+URI and grants. The new Android package requires fresh approval.
 Other clients have device sign-in disabled by default. No client secret is
 distributed to the app. Discovery publishes `device_authorization_endpoint`
 at `/.well-known/oauth-authorization-server`.
 
 1. The device posts a URL-encoded form to `/oauth/device_authorization`
-   with `client_id=btcpp_notedita` and
+   with `client_id=btcpp_insider_edits` and
    `scope=insider:read insider:review insider:write offline_access`.
-   Migration `203_notedita_draft_writing.sql` lets Insider Edits request draft
-   writing. Existing devices need fresh approval to add that scope.
+   Existing devices need fresh approval to add draft writing.
    Review-only clients can omit `insider:write`.
 2. Display the returned `user_code` and `verification_uri`. The optional
    `verification_qr_png` is a base64 PNG of `verification_uri_complete`.
