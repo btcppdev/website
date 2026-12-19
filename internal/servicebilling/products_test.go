@@ -16,6 +16,7 @@ func TestProductTermsKeepPricingAndCapacitySeparate(t *testing.T) {
 		{InsiderMonthlyProduct, "stripe", "insider", "exclusive", 1, 2100, "2028-02-29"},
 		{InsiderAnnualProduct, "stripe", "insider", "exclusive", 1, 21000, "2029-01-31"},
 		{InsiderAnnualProduct, "opennode", "insider", "exclusive", 1, 21000, "2029-01-31"},
+		{InsiderMonthlyProduct, "opennode", "insider", "exclusive", 1, 2100, "2028-02-29"},
 	} {
 		t.Run(tc.code+tc.provider, func(t *testing.T) {
 			p, end, err := ProductTerm(tc.code, tc.provider, tc.quantity, start)
@@ -29,7 +30,7 @@ func TestProductTermsKeepPricingAndCapacitySeparate(t *testing.T) {
 		q              int64
 	}{
 		{InsiderMonthlyProduct, "stripe", 2}, {InsiderAnnualProduct, "stripe", 2},
-		{InsiderMonthlyProduct, "opennode", 1}, {AlertsProduct, "opennode", 1},
+		{InsiderMonthlyProduct, "opennode", 2}, {AlertsProduct, "opennode", 1},
 		{AlertsProduct, "stripe", 0}, {AlertsProduct, "stripe", maxOrderCents},
 		{"insider.article", "stripe", 1}, {"unknown", "stripe", 1},
 	} {

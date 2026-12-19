@@ -36,3 +36,19 @@ buyer isolation before provider access, PNG rendering, expiry, single settlement
 and one durable fulfillment delivery across repeated polls. Fixtures use fictional
 people and purchases; the shared immutable payment records remain in that disposable
 database for inspection.
+
+## Memberships originating on articles
+
+Insider may attach `contribution_publication_id` to monthly or annual membership
+checkout requests. Fixed-term payments retain it in the immutable fulfillment
+snapshot. Recurring Stripe checkouts freeze it in `CheckoutIntent`; changing it
+on a retry conflicts. Only a verified `subscription_create` invoice receives that
+snapshot, regardless of webhook arrival order. Renewal invoices carry no article
+credit. The browser and Stripe metadata cannot choose the funding destination.
+
+The normal settlement outbox delivers this attribution with the payment and tax
+facts. Insider credits the membership subtotal and grants access together, then
+returns the reader to their original article. Refund delivery preserves the
+article and reviewed retain/revoke decision. This companion change requires
+Insider's membership funding receiver and migration 029; there is no additional
+btcpp.dev migration or secret for membership attribution.

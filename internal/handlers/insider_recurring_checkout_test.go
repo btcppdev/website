@@ -23,6 +23,13 @@ func TestInsiderRecurringTerms(t *testing.T) {
 	if _, err := insiderRecurringTerms(annual, "https://insider.btcpp.dev", "txcd_test", now); err != nil {
 		t.Fatal(err)
 	}
+	for _, attributed := range []insiderCheckoutRequest{request, annual} {
+		attributed.ContributionPublicationID = "00000000-0000-0000-0000-000000000002"
+		got, err := insiderRecurringTerms(attributed, "https://insider.btcpp.dev", "txcd_test", now)
+		if err != nil || got.ContributionPublicationID != attributed.ContributionPublicationID {
+			t.Fatal("article attribution was not frozen", got, err)
+		}
+	}
 	for _, change := range []func(*insiderCheckoutRequest){
 		func(r *insiderCheckoutRequest) { r.AmountCents = 1 },
 		func(r *insiderCheckoutRequest) { r.PaymentProvider = "opennode" },

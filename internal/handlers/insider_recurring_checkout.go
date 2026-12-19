@@ -11,6 +11,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // The caller has already authenticated the Insider server and matched its
@@ -52,8 +54,13 @@ func serveInsiderRecurringCheckout(w http.ResponseWriter, r *http.Request, app *
 
 func insiderRecurringTerms(request insiderCheckoutRequest, origins, taxCode string, now time.Time) (servicestripe.CheckoutIntent, error) {
 	bad := servicestripe.ErrCheckout
-	if request.BillingMode != "recurring" || request.PaymentProvider != "stripe" || request.ResourceID != "" || request.ContributionPublicationID != "" || len(request.PublicCredit) != 0 || request.GiftLinkID != "" || request.GiftQuantity != 0 || request.GiftIncludeBuyer {
+	if request.BillingMode != "recurring" || request.PaymentProvider != "stripe" || request.ResourceID != "" || len(request.PublicCredit) != 0 || request.GiftLinkID != "" || request.GiftQuantity != 0 || request.GiftIncludeBuyer {
 		return servicestripe.CheckoutIntent{}, bad
+	}
+	if request.ContributionPublicationID != "" {
+		if _, err := uuid.Parse(request.ContributionPublicationID); err != nil {
+			return servicestripe.CheckoutIntent{}, bad
+		}
 	}
 	if request.ProductCode != "insider.membership.monthly" && request.ProductCode != "insider.membership.annual" {
 		return servicestripe.CheckoutIntent{}, bad
@@ -73,5 +80,5 @@ func insiderRecurringTerms(request insiderCheckoutRequest, origins, taxCode stri
 	if err != nil || success.Scheme != cancel.Scheme || success.Host != cancel.Host {
 		return servicestripe.CheckoutIntent{}, bad
 	}
-	return servicestripe.CheckoutIntent{ProductCode: plan.Code, Quantity: 1, TaxCode: taxCode, ReturnOrigin: success.Scheme + "://" + success.Host, SuccessURL: request.SuccessURL, CancelURL: request.CancelURL}, nil
+	return servicestripe.CheckoutIntent{ProductCode: plan.Code, Quantity: 1, TaxCode: taxCode, ReturnOrigin: success.Scheme + "://" + success.Host, SuccessURL: request.SuccessURL, CancelURL: request.CancelURL, ContributionPublicationID: request.ContributionPublicationID}, nil
 }

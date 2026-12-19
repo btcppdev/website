@@ -220,7 +220,7 @@ func resolveInsiderServiceQuote(request insiderCheckoutRequest, now time.Time) (
 	case servicebilling.InsiderAnnualProduct, servicebilling.InsiderMonthlyProduct:
 		start := request.QuoteExpiresAt.UTC().Add(-insiderQuoteTTL)
 		plan, end, err := servicebilling.ProductTerm(request.ProductCode, request.PaymentProvider, 1, start)
-		if err != nil || request.AmountCents != plan.UnitCents || request.ResourceID != "" || (request.ProductCode == servicebilling.InsiderMonthlyProduct && request.ContributionPublicationID != "") {
+		if err != nil || request.AmountCents != plan.UnitCents || request.ResourceID != "" {
 			return getters.ServiceQuote{}, getters.ErrServiceQuote
 		}
 		quote.Name, quote.PeriodStart, quote.PeriodEnd = plan.Name, &start, &end

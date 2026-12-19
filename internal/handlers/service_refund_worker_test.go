@@ -99,7 +99,11 @@ func TestBuildInsiderRefundRejectsMismatchedEvidence(t *testing.T) {
 		{"payment", func(e *insiderSettlementEvent, j *getters.ServiceRefundJob) { j.Refund.PaymentReference = "cs_other" }},
 		{"amount", func(e *insiderSettlementEvent, j *getters.ServiceRefundJob) { j.Refund.AmountCents = 2276 }},
 		{"decision", func(e *insiderSettlementEvent, j *getters.ServiceRefundJob) { j.AccessAction = "" }},
-		{"campaign", func(e *insiderSettlementEvent, j *getters.ServiceRefundJob) { e.ContributionPublicationID = "article" }},
+		{"campaign article mismatch", func(e *insiderSettlementEvent, j *getters.ServiceRefundJob) {
+			e.ProductCode = "insider.article.gifts"
+			e.ResourceID = "other"
+			e.ContributionPublicationID = "article"
+		}},
 		{"article without resource", func(e *insiderSettlementEvent, j *getters.ServiceRefundJob) { e.ProductCode = "insider.article" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -110,6 +114,18 @@ func TestBuildInsiderRefundRejectsMismatchedEvidence(t *testing.T) {
 				t.Fatal("invalid refund accepted")
 			}
 		})
+	}
+}
+
+func TestBuildInsiderRefundPreservesMembershipFunding(t *testing.T) {
+	for _, product := range []string{"insider.membership.monthly", "insider.membership.annual"} {
+		original := insiderSettlementEvent{EventKind: "settled", EventID: "stripe:paid", ProductCode: product, ContributionPublicationID: "article", PersonID: "reader", Provider: "stripe", ProviderReference: "cs_paid", AmountCents: 2275, TaxCents: 175, Currency: "USD", PublicCredit: json.RawMessage(`{"person_id":"reader","name":"Reader"}`)}
+		job := getters.ServiceRefundJob{AccessAction: "retain", Refund: getters.VerifiedServiceRefund{Provider: "stripe", PaymentReference: "cs_paid", RefundReference: "re_test", AmountCents: 500, Currency: "USD", RefundedAt: time.Now()}}
+		raw, _ := json.Marshal(original)
+		got, err := buildInsiderRefund(raw, "reader", &job)
+		if err != nil || got.ContributionPublicationID != "article" || got.AccessAction != "retain" || got.AdjustmentAmountCents != 500 || got.AmountCents != original.AmountCents || len(got.PublicCredit) != 0 {
+			t.Fatal("membership refund lost its funding or reviewed access action", got, err)
+		}
 	}
 }
 

@@ -23,6 +23,9 @@ type CheckoutIntent struct {
 	UnitCents                                 int64
 	CreatedAt                                 time.Time
 	ReturnOrigin, SuccessURL, CancelURL       string
+	// Insider's first paid invoice may fund the originating article. This
+	// stays in trusted checkout storage and is not taken from Stripe metadata.
+	ContributionPublicationID string `json:",omitempty"`
 }
 type CheckoutClient struct {
 	List     func(*stripe.CheckoutSessionListParams) (*stripe.CheckoutSessionList, error)

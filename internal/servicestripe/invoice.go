@@ -22,6 +22,9 @@ type PaidPeriod struct {
 	InvoiceID, SubscriptionID      string
 	Quantity, TotalCents, TaxCents int64
 	Start, End, PaidAt             time.Time
+	// Used while recording freshly verified evidence. Keep the existing
+	// durable paid-period representation stable for historical invoice retries.
+	InitialSubscription bool `json:"-"`
 }
 
 // VerifyPaidInvoice verifies a complete, authenticated Stripe invoice and an
@@ -96,7 +99,7 @@ func VerifyInvoiceTerms(in *stripe.Invoice, price *stripe.Price, b Binding) (*Pa
 	if in.Total != total {
 		return nil, ErrInvoice
 	}
-	return &PaidPeriod{InvoiceID: in.ID, SubscriptionID: b.SubscriptionID, Quantity: b.Quantity, TotalCents: total, TaxCents: tax, Start: start, End: end}, nil
+	return &PaidPeriod{InvoiceID: in.ID, SubscriptionID: b.SubscriptionID, Quantity: b.Quantity, TotalCents: total, TaxCents: tax, Start: start, End: end, InitialSubscription: in.BillingReason == "subscription_create"}, nil
 }
 
 func validPeriodLength(start, end time.Time, months int) bool {

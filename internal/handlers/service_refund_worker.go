@@ -22,7 +22,7 @@ func buildInsiderRefund(original []byte, person string, job *getters.ServiceRefu
 		event.EventKind != "settled" || event.EventID == "" || event.PersonID != person || person == "" ||
 		(event.ProductCode != "insider.membership.monthly" && event.ProductCode != "insider.membership.annual" && event.ProductCode != "insider.article" && event.ProductCode != "insider.article.gifts") ||
 		((event.ProductCode == "insider.article" || event.ProductCode == "insider.article.gifts") && event.ResourceID == "") ||
-		(event.ContributionPublicationID != "" && (event.ProductCode != "insider.article.gifts" || event.ContributionPublicationID != event.ResourceID)) || event.Provider != job.Refund.Provider ||
+		(event.ContributionPublicationID != "" && event.ProductCode != "insider.membership.monthly" && event.ProductCode != "insider.membership.annual" && (event.ProductCode != "insider.article.gifts" || event.ContributionPublicationID != event.ResourceID)) || event.Provider != job.Refund.Provider ||
 		event.ProviderReference != job.Refund.PaymentReference || event.Currency != job.Refund.Currency ||
 		job.Refund.AmountCents < 0 || (job.Refund.AmountCents == 0 && (job.Refund.AmountSatoshis == nil || event.SettledSats <= 0)) || job.Refund.AmountCents > event.AmountCents || job.Refund.RefundReference == "" {
 		return insiderSettlementEvent{}, getters.ErrServiceRefund
@@ -38,6 +38,7 @@ func buildInsiderRefund(original []byte, person string, job *getters.ServiceRefu
 	event.EventID = "refund:" + job.Refund.Provider + ":" + job.Refund.RefundReference
 	event.EventKind = "reversed"
 	event.AccessAction = job.AccessAction
+	event.PublicCredit = nil
 	event.AccessStartsAt, event.AccessEndsAt = nil, nil
 	event.OccurredAt = job.Refund.RefundedAt.UTC()
 	event.AdjustmentReference = job.Refund.RefundReference

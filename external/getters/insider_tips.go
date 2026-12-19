@@ -30,6 +30,8 @@ type InsiderTipAuthor struct {
 	Name     string `json:"name"`
 }
 type InsiderTipRequest struct {
+	Funding         bool                  `json:"funding,omitempty"`
+	ContributorID   string                `json:"contributor_id,omitempty"`
 	PublicationID   string                `json:"publication_id"`
 	PublicationSlug string                `json:"publication_slug"`
 	CanonicalURL    string                `json:"canonical_url"`
@@ -39,15 +41,17 @@ type InsiderTipRequest struct {
 	Allocation      *InsiderTipAllocation `json:"allocation,omitempty"`
 }
 type InsiderTip struct {
-	ID             string                `json:"id"`
-	AmountSats     int64                 `json:"amount_sats"`
-	PaymentRequest string                `json:"payment_request,omitempty"`
-	ExpiresAt      *time.Time            `json:"expires_at,omitempty"`
-	Status         string                `json:"status"`
-	ChargeID       string                `json:"-"`
-	RequestDigest  string                `json:"-"`
-	Allocation     *InsiderTipAllocation `json:"-"`
-	AuthorPoolBPS  int                   `json:"author_pool_bps"`
+	FundingAmountCents *int64                `json:"funding_amount_cents,omitempty"`
+	FundingStatus      string                `json:"funding_status,omitempty"`
+	ID                 string                `json:"id"`
+	AmountSats         int64                 `json:"amount_sats"`
+	PaymentRequest     string                `json:"payment_request,omitempty"`
+	ExpiresAt          *time.Time            `json:"expires_at,omitempty"`
+	Status             string                `json:"status"`
+	ChargeID           string                `json:"-"`
+	RequestDigest      string                `json:"-"`
+	Allocation         *InsiderTipAllocation `json:"-"`
+	AuthorPoolBPS      int                   `json:"author_pool_bps"`
 }
 
 func ValidateInsiderTip(in InsiderTipRequest, key string, production bool) error {
@@ -76,6 +80,11 @@ func ValidateInsiderTip(in InsiderTipRequest, key string, production bool) error
 		}
 		seen[a.PersonID] = true
 	}
+	if in.ContributorID != "" {
+		if id, err := uuid.Parse(in.ContributorID); !in.Funding || err != nil || id.String() != in.ContributorID {
+			return errors.New("invalid contributor ID")
+		}
+	}
 	return validateInsiderTipAllocation(in)
 }
 
@@ -94,7 +103,11 @@ func scanInsiderTip(row pgx.Row) (*InsiderTip, error) {
 	return t, err
 }
 func GetInsiderTip(ctx context.Context, app *config.AppContext, id string) (*InsiderTip, error) {
-	return scanInsiderTip(app.DB.QueryRow(ctx, `SELECT `+insiderTipColumns+` FROM insider_article_tips WHERE id=$1`, id))
+	tip, err := scanInsiderTip(app.DB.QueryRow(ctx, `SELECT `+insiderTipColumns+` FROM insider_article_tips WHERE id=$1`, id))
+	if err == nil {
+		err = loadInsiderTipFunding(ctx, app, tip)
+	}
+	return tip, err
 }
 func tipDigest(data []byte) string { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
 
@@ -108,8 +121,26 @@ func BeginInsiderTip(ctx context.Context, app *config.AppContext, in InsiderTipR
 	// changes the policy. Only article/payment identity is compared on replay.
 	identity := in
 	identity.Allocation = nil
+	identity.ContributorID = "" // Invoice identity and its original contributor survive sign-in changes.
 	payload, _ := json.Marshal(identity)
 	digest := tipDigest(payload)
+	keyHash := tipDigest([]byte(key))
+	if existing, err := scanInsiderTip(app.DB.QueryRow(ctx, `SELECT `+insiderTipColumns+` FROM insider_article_tips WHERE request_key_hash=$1`, keyHash)); err == nil {
+		if existing.RequestDigest != digest {
+			return nil, false, ErrInsiderTipConflict
+		}
+		return existing, false, nil
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, err
+	}
+	var funding insiderTipFundingQuote
+	if in.Funding {
+		var err error
+		funding, err = quoteInsiderTipFunding(ctx, app, in.AmountSats)
+		if err != nil {
+			return nil, false, err
+		}
+	}
 	if in.Allocation == nil {
 		in.Allocation = defaultInsiderTipAllocation(in)
 	}
@@ -131,7 +162,6 @@ func BeginInsiderTip(ctx context.Context, app *config.AppContext, in InsiderTipR
 	if count != len(ids) {
 		return nil, false, errors.New("author is missing or deleted")
 	}
-	keyHash := tipDigest([]byte(key))
 	tip, err := scanInsiderTip(tx.QueryRow(ctx, `INSERT INTO insider_article_tips(request_key_hash,request_digest,publication_id,publication_slug,canonical_url,title,authors,amount_sats,allocation)
 	 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(request_key_hash) DO NOTHING RETURNING `+insiderTipColumns, keyHash, digest, in.PublicationID, in.PublicationSlug, in.CanonicalURL, in.Title, authors, in.AmountSats, allocation))
 	created := err == nil
@@ -143,6 +173,20 @@ func BeginInsiderTip(ctx context.Context, app *config.AppContext, in InsiderTipR
 	}
 	if tip.RequestDigest != digest {
 		return nil, false, ErrInsiderTipConflict
+	}
+	if created && in.Funding {
+		if in.ContributorID != "" {
+			var exists bool
+			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM people WHERE id=$1::uuid AND NOT is_deleted_account)`, in.ContributorID).Scan(&exists); err != nil {
+				return nil, false, err
+			}
+			if !exists {
+				return nil, false, errors.New("contributor is missing or deleted")
+			}
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO insider_tip_funding(tip_id,contributor_id,amount_cents,rate_usd,quoted_at) VALUES($1,$2,$3,$4::numeric,$5)`, tip.ID, in.ContributorID, funding.Cents, funding.Rate, funding.QuotedAt); err != nil {
+			return nil, false, err
+		}
 	}
 	return tip, created, tx.Commit(ctx)
 }
@@ -274,6 +318,15 @@ func applyInsiderTipCharge(ctx context.Context, app *config.AppContext, id strin
 		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE insider_article_tips SET charge_id=$2,status=$3,checked_at=now(),paid_at=CASE WHEN $3='paid' THEN coalesce(paid_at,now()) ELSE paid_at END,invoice=$4,expires_at=$5 WHERE id=$1`, t.ID, p.ID, status, invoice, expiresAt)
+	if err != nil {
+		return err
+	}
+	// Persist the delivery facts in the same transaction as author accruals.
+	if status == "paid" {
+		_, err = tx.Exec(ctx, `UPDATE insider_tip_funding SET settled_at=coalesce(settled_at,now()) WHERE tip_id=$1`, t.ID)
+	} else if status == "refunded" {
+		_, err = tx.Exec(ctx, `UPDATE insider_tip_funding SET reversed_at=coalesce(reversed_at,now()) WHERE tip_id=$1 AND settled_at IS NOT NULL`, t.ID)
+	}
 	if err != nil {
 		return err
 	}

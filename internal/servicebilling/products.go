@@ -52,7 +52,7 @@ func ProductTerm(code, provider string, quantity int64, start time.Time) (Produc
 	if err != nil || quantity < 1 || quantity > plan.MaxQuantity || start.IsZero() || start.Year() < 1 || start.Year() > 9800 {
 		return ProductPlan{}, time.Time{}, ErrProductPlan
 	}
-	if provider != "stripe" && !(provider == "opennode" && code == InsiderAnnualProduct) {
+	if provider != "stripe" && !(provider == "opennode" && (code == InsiderAnnualProduct || code == InsiderMonthlyProduct)) {
 		return ProductPlan{}, time.Time{}, ErrProductPlan
 	}
 	return plan, monthBoundary(start.UTC(), plan.Months), nil

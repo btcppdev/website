@@ -19,6 +19,34 @@ import (
 )
 
 func registerInsiderTipRoutes(r *mux.Router, app *config.AppContext) {
+	r.HandleFunc("/api/internal/insider/tip-totals", func(w http.ResponseWriter, r *http.Request) {
+		if !insiderTipAuthorized(w, r, app) {
+			return
+		}
+		ids := r.URL.Query()["publication_id"]
+		if len(ids) == 0 || len(ids) > 50 {
+			writeInsiderServiceError(w, 400, "Request between one and fifty articles.")
+			return
+		}
+		seen := make(map[string]bool)
+		unique := make([]string, 0, len(ids))
+		for _, id := range ids {
+			if parsed, err := uuid.Parse(id); err != nil || parsed.String() != id {
+				writeInsiderServiceError(w, 400, "Invalid publication ID.")
+				return
+			}
+			if !seen[id] {
+				unique = append(unique, id)
+				seen[id] = true
+			}
+		}
+		totals, err := getters.GetInsiderTipTotals(r.Context(), app, unique)
+		if err != nil {
+			writeInsiderServiceError(w, 503, "Tip totals are temporarily unavailable.")
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"totals": totals})
+	}).Methods(http.MethodGet)
 	r.HandleFunc("/api/internal/insider/tip-earnings/{person}", func(w http.ResponseWriter, r *http.Request) {
 		if !insiderTipAuthorized(w, r, app) {
 			return
@@ -145,6 +173,14 @@ func readInsiderTip(w http.ResponseWriter, r *http.Request, app *config.AppConte
 			return
 		}
 	}
+	if !qr && tip.FundingAmountCents != nil && (tip.Status == "paid" || tip.Status == "refunded") {
+		if err := deliverInsiderTipFunding(r.Context(), app, id); err != nil {
+			app.Err.Printf("Insider tip funding delivery tip=%s: %v", id, err)
+		}
+		if refreshed, err := getters.GetInsiderTip(r.Context(), app, id); err == nil {
+			tip = refreshed
+		}
+	}
 	if qr {
 		if tip.Status != "unpaid" || tip.PaymentRequest == "" || tip.ExpiresAt == nil || !time.Now().Before(*tip.ExpiresAt) {
 			writeInsiderServiceError(w, 409, "This invoice is no longer payable.")
@@ -193,6 +229,9 @@ func insiderTipCallback(w http.ResponseWriter, r *http.Request, app *config.AppC
 		http.Error(w, "Payment verification pending", 503)
 		return
 	}
+	if err := deliverInsiderTipFunding(r.Context(), app, id); err != nil {
+		app.Err.Printf("Insider tip funding delivery tip=%s: %v", id, err)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -206,6 +245,7 @@ func StartInsiderTipReconciliation(app *config.AppContext) {
 		for range ticker.C {
 			ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 			err := getters.ReconcileDueInsiderTips(ctx, app)
+			err = errors.Join(err, deliverInsiderTipFunding(ctx, app, ""))
 			cancel()
 			if err != nil {
 				app.Err.Printf("Insider tip reconciliation: %v", err)

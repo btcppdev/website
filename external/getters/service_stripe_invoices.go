@@ -54,8 +54,9 @@ func recordServiceStripeInvoice(app *config.AppContext, b servicestripe.Binding,
 		return nil, err
 	}
 	var email string
+	var contributionID string
 	var same bool
-	err = tx.QueryRow(ctx, `SELECT c.intent->>'Email',s.binding=$3::jsonb FROM service_stripe_subscriptions s JOIN service_stripe_checkouts c ON c.id=s.checkout_id WHERE c.id=$1 AND c.person_id=$2 FOR UPDATE OF c`, b.IntentID, b.PersonID, rawBinding).Scan(&email, &same)
+	err = tx.QueryRow(ctx, `SELECT c.intent->>'Email',s.binding=$3::jsonb,coalesce(c.intent->>'ContributionPublicationID','') FROM service_stripe_subscriptions s JOIN service_stripe_checkouts c ON c.id=s.checkout_id WHERE c.id=$1 AND c.person_id=$2 FOR UPDATE OF c`, b.IntentID, b.PersonID, rawBinding).Scan(&email, &same, &contributionID)
 	if err != nil {
 		return nil, err
 	}
@@ -89,6 +90,21 @@ func recordServiceStripeInvoice(app *config.AppContext, b servicestripe.Binding,
 		return nil, servicestripe.ErrInvoice
 	}
 	quote := ServiceQuote{RecurringInvoice: true, ProductCode: b.ProductCode, Name: plan.Name, Provider: "stripe", Quantity: 1, UnitCents: paid.TotalCents, TotalCents: paid.TotalCents, TaxCents: paid.TaxCents, PeriodStart: &paid.Start, PeriodEnd: &paid.End, ExpiresAt: paid.End, BillingMonths: plan.Months, Fulfillment: json.RawMessage(`{}`)}
+	if paid.InitialSubscription && contributionID != "" {
+		// Invoice arrival order is not signup order. Only the provider-verified
+		// subscription_create invoice can receive the frozen article credit.
+		var attributed bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM service_stripe_invoices i JOIN service_purchase_requests r ON r.order_id=i.order_id WHERE i.checkout_id=$1 AND coalesce(r.quote_snapshot->'fulfillment'->>'contribution_publication_id','')<>'')`, b.IntentID).Scan(&attributed); err != nil {
+			return nil, err
+		}
+		if attributed {
+			return nil, servicestripe.ErrInvoice
+		}
+		quote.Fulfillment, err = json.Marshal(map[string]string{"contribution_publication_id": contributionID})
+		if err != nil {
+			return nil, err
+		}
+	}
 
 	if err = recordStripeServicePayment(ctx, tx, b.PersonID, email, paid, quote, out); err != nil {
 		return nil, err

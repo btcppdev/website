@@ -13,6 +13,7 @@ The existing `INSIDER_SERVICE_TOKEN` authenticates the following internal routes
 - `POST /api/internal/insider/tips`: trusted publication UUID, slug, canonical URL, title, authors (`person_id`, `name`), and integer `amount_sats` (21–1,000,000). Requires a stable `Idempotency-Key`.
 - `GET /api/internal/insider/tips/{uuid}`: current verified status and invoice details.
 - `GET /api/internal/insider/tips/{uuid}/qr`: PNG containing the Lightning URI; unavailable after payment or invoice expiry.
+- `GET /api/internal/insider/tip-totals?publication_id={uuid}`: repeat `publication_id` for up to 50 articles. Returns `{"totals":{"uuid":{"amount_sats":2100,"tip_count":1}}}` from confirmed, non-refunded ledger rows, including historical tips. No payer, invoice, or provider data is returned. Unknown IDs return zero; Insider must restrict public requests to published articles. Migration 207 adds the supporting partial index. This read never contacts OpenNode.
 
 Use the existing OpenNode endpoint and API key configuration. There is no new enable switch. Insider uses the matching `BTCPP_TIP_TOKEN` and `BTCPP_TIP_ENDPOINT=https://btcpp.dev/api/internal/insider/tips` and proxies responses through its own origin. Provider credentials stay on the server.
 
@@ -40,3 +41,13 @@ INSIDER_TIPS_TEST_DATABASE_URL='postgres://postgres@127.0.0.1:55497/insider_tip_
 ```
 
 Coverage includes concurrent retries, lost responses, invoice recovery, QR expiry, forged callbacks, wrong order/amount/currency, frozen allocation replay, fee-independent gross earnings, duplicate paid callbacks, single reversals and stale observations. Accounts categorization and the general payment-health API do not yet read these tip records.
+
+## Article funding contributions
+
+With migration 208, trusted requests can set `funding: true` and optional `contributor_id`. A campaign tip freezes its gross USD equivalent from OpenNode `/v1/rates` (`data.BTCUSD.USD`) at invoice creation, using exact decimal arithmetic and rounding down to cents. Replaying the same request reuses the saved invoice, quote, contributor and author allocation. Non-campaign tips remain unchanged. Existing/historical invoices without a funding row are not backfilled.
+
+`insider_tip_funding` stores the quote and durable delivery state. Verified paid/refunded observations record settlement/reversal in the same transaction as the existing tip and author ledger. Settlement is delivered before reversal, with stable event IDs and timestamps, via the configured `INSIDER_FULFILLMENT_ENDPOINT` / `INSIDER_FULFILLMENT_TOKEN`. A one-minute reconciliation worker retries independently of the reader; leases and attempt fencing coordinate workers, and receiver idempotency handles delivery after a lost acknowledgment. Only HTTP 200/204 marks delivery accepted.
+
+The fulfillment product is `insider.article.tip`, source reference `insider-tip:<uuid>`, event ID `opennode:tip:<uuid>:settled|reversed`, resource/contribution ID the article UUID, and currency USD. `amount_cents` is the frozen gross value; `settled_sats` is the unchanged invoice amount. Anonymous contributors have an empty person ID and no public credit. Invoice responses include `funding_amount_cents` and `funding_status` (`pending` or `applied`). Small tips can quote zero cents without losing their satoshi earnings.
+
+Deploy migration 208 and these routes before Insider sends funding requests; deploy Insider’s migration 028/fulfillment receiver before expecting acknowledgments. The receiver opens an article when its goal is reached, grants no personal access for a tip, accepts continued contributions after release, and does not re-lock a public article on refund. Existing author shares and compensation accounting are unchanged.

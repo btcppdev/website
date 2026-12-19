@@ -26,6 +26,7 @@ func TestServiceStripeCheckoutPostgres(t *testing.T) {
 		}
 	})
 	terms := servicestripe.CheckoutIntent{ProductCode: "insider.membership.monthly", Quantity: 1, TaxCode: "txcd_test", ReturnOrigin: "https://insider.btcpp.dev", SuccessURL: "https://insider.btcpp.dev/account/success", CancelURL: "https://insider.btcpp.dev/account/cancel"}
+	terms.ContributionPublicationID = uuid.NewString()
 	if _, err := ReserveServiceStripeCheckout(app, person, "shared-checkout-test-001", terms); !errors.Is(err, ErrServiceBuyer) {
 		t.Fatal("unverified buyer", err)
 	}
@@ -62,6 +63,11 @@ func TestServiceStripeCheckoutPostgres(t *testing.T) {
 	}
 	if first.Intent.Email != email {
 		t.Fatal("email not loaded from account")
+	}
+	changedArticle := terms
+	changedArticle.ContributionPublicationID = uuid.NewString()
+	if _, err := ReserveServiceStripeCheckout(app, person, "shared-checkout-test-001", changedArticle); !errors.Is(err, ErrServiceStripeCheckoutConflict) {
+		t.Fatal("checkout retry moved funding to another article", err)
 	}
 	changed := terms
 	changed.ProductCode = "insider.membership.annual"
@@ -153,6 +159,10 @@ func TestServiceStripeCheckoutPostgres(t *testing.T) {
 	if err != nil || !ready.Quote.RecurringInvoice || !ready.Quote.PeriodStart.Equal(start) || ready.Quote.TotalCents != 2310 || ready.Quote.TaxCents != 210 {
 		t.Fatal("fulfillment evidence", ready, err)
 	}
+	var fulfillment map[string]string
+	if err := json.Unmarshal(ready.Quote.Fulfillment, &fulfillment); err != nil || fulfillment["contribution_publication_id"] != terms.ContributionPublicationID {
+		t.Fatal("signup invoice lost article funding", fulfillment, err)
+	}
 	if err := app.DB.QueryRow(ctx, `SELECT count(*) FROM service_fulfillment_jobs WHERE attempt_id=$1 AND state='pending'`, attemptID).Scan(&count); err != nil || count != 1 {
 		t.Fatal("missing/duplicate delivery", count, err)
 	}
@@ -166,6 +176,7 @@ func TestServiceStripeCheckoutPostgres(t *testing.T) {
 	}
 	inv.Lines.Data[0].Period.Start = end.Unix()
 	inv.Lines.Data[0].Period.End = end.AddDate(0, 1, 0).Unix()
+	inv.BillingReason = "subscription_cycle"
 	sub := &stripe.Subscription{ID: session.Subscription.ID, Customer: session.Customer, Status: "active", Metadata: session.Metadata, Items: &stripe.SubscriptionItemList{Data: []*stripe.SubscriptionItem{{Quantity: 1, Price: price, CurrentPeriodStart: start.Unix(), CurrentPeriodEnd: end.Unix()}}}}
 	subscriptions := servicestripe.SubscriptionClient{Subscription: func(string, *stripe.SubscriptionParams) (*stripe.Subscription, error) { return sub, nil }}
 	pages := 0
@@ -190,6 +201,9 @@ func TestServiceStripeCheckoutPostgres(t *testing.T) {
 	}
 	if err := app.DB.QueryRow(ctx, `SELECT count(*) FROM service_stripe_invoices WHERE checkout_id=$1`, first.Intent.ID).Scan(&count); err != nil || count != 2 {
 		t.Fatal("recovery duplicate or missing invoices", count, err)
+	}
+	if err := app.DB.QueryRow(ctx, `SELECT count(*) FROM service_stripe_invoices i JOIN service_purchase_requests r ON r.order_id=i.order_id WHERE i.checkout_id=$1 AND r.quote_snapshot->'fulfillment'->>'contribution_publication_id'=$2`, first.Intent.ID, terms.ContributionPublicationID).Scan(&count); err != nil || count != 1 {
+		t.Fatal("renewal credited the signup article again", count, err)
 	}
 
 	for i := 0; i < 2; i++ {

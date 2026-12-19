@@ -50,6 +50,9 @@ func ReserveServiceStripeCheckout(app *config.AppContext, person, key string, te
 			return nil, err
 		}
 		saved := out.Intent
+		if saved.ContributionPublicationID != terms.ContributionPublicationID {
+			return nil, ErrServiceStripeCheckoutConflict
+		}
 		if out.Closed || saved.PersonID != person || saved.ProductCode != terms.ProductCode || saved.Quantity != terms.Quantity || saved.TaxCode != terms.TaxCode || saved.ReturnOrigin != terms.ReturnOrigin || saved.SuccessURL != terms.SuccessURL || saved.CancelURL != terms.CancelURL {
 			return nil, ErrServiceStripeCheckoutConflict
 		}

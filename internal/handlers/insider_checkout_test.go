@@ -68,6 +68,14 @@ func TestResolveInsiderAnnualQuoteFreezesTermAndFulfillment(t *testing.T) {
 	if err := json.Unmarshal(quote.Fulfillment, &fulfillment); err != nil || fulfillment.ContributionPublicationID != "article-1" {
 		t.Fatalf("fulfillment = %#v, %v", fulfillment, err)
 	}
+	request.ProductCode, request.AmountCents = "insider.membership.monthly", 2100
+	monthly, err := resolveInsiderServiceQuote(request, now)
+	if err != nil || monthly.PeriodEnd == nil || !monthly.PeriodEnd.Equal(now.AddDate(0, 1, 0)) {
+		t.Fatal("monthly campaign membership", monthly, err)
+	}
+	if err := json.Unmarshal(monthly.Fulfillment, &fulfillment); err != nil || fulfillment.ContributionPublicationID != "article-1" {
+		t.Fatal("monthly funding attribution", fulfillment, err)
+	}
 }
 
 func TestAllowedInsiderReturnURLUsesExactConfiguredOrigin(t *testing.T) {

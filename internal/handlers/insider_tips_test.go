@@ -30,10 +30,12 @@ import (
 
 type tipMock struct {
 	sync.Mutex
-	charges map[string]getters.InsiderTipCharge
-	creates int
-	fail    bool
-	reject  bool
+	charges   map[string]getters.InsiderTipCharge
+	creates   int
+	fail      bool
+	reject    bool
+	rate      string
+	rateCalls int
 }
 
 func tipIntegrationApp(t *testing.T) (*config.AppContext, *tipMock, *mux.Router, getters.InsiderTipRequest) {
@@ -53,6 +55,15 @@ func tipIntegrationApp(t *testing.T) (*config.AppContext, *tipMock, *mux.Router,
 		defer state.Unlock()
 		if r.Header.Get("Authorization") != "opennode-test-key" {
 			t.Error("missing OpenNode authorization")
+		}
+		if r.Method == "GET" && r.URL.Path == "/v1/rates" {
+			state.rateCalls++
+			rate := state.rate
+			if rate == "" {
+				rate = "100000"
+			}
+			json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"BTCUSD": map[string]any{"USD": json.Number(rate)}}})
+			return
 		}
 		if r.Method == "POST" && r.URL.Path == "/v1/charges" {
 			if state.reject {
